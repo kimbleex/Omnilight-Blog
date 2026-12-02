@@ -1,0 +1,4 @@
+CREATE DATABASE omnilight
+	WITH
+	ENCODING = 'UTF8'
+	TEMPLATE = template0;

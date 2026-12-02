@@ -1,0 +1,207 @@
+---
+import { REMOTE_CONFIG } from '../../../config';
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { vectorIndexListQuerySchema } from '../../server/indexing/contracts';
+import { IndexingRepository } from '../../server/indexing/repository';
+import { listVectorIndexes } from '../../server/indexing/service';
+import type { VectorIndexItem, VectorIndexState } from '../../server/indexing/types';
+
+const parsed = vectorIndexListQuerySchema.safeParse({
+	query: Astro.url.searchParams.get('query') ?? undefined,
+	status: Astro.url.searchParams.get('status') ?? undefined,
+	page: Astro.url.searchParams.get('page') ?? undefined,
+	pageSize: 20
+});
+const filters = parsed.success
+	? parsed.data
+	: { query: '', status: 'all' as const, page: 1, pageSize: 20 };
+const model = REMOTE_CONFIG.agent_assistant.embedding.model;
+const result = await listVectorIndexes(new IndexingRepository(Astro.locals.database), filters, model);
+
+const stateDetails: Record<VectorIndexState, { label: string; action: string }> = {
+	ready: { label: '已是最新', action: '重新向量化' },
+	unindexed: { label: '未向量化', action: '向量化' },
+	stale: { label: '已过期', action: '更新向量' },
+	processing: { label: '上次中断', action: '恢复向量化' },
+	failed: { label: '失败', action: '重试' }
+};
+
+function formatDate(value: string): string {
+	return new Date(value).toLocaleString('zh-CN', {
+		year: 'numeric',
+		month: 'short',
+		day: 'numeric',
+		hour: '2-digit',
+		minute: '2-digit'
+	});
+}
+
+function pageUrl(page: number): string {
+	const params = new URLSearchParams();
+	if (filters.query) params.set('query', filters.query);
+	if (filters.status !== 'all') params.set('status', filters.status);
+	params.set('page', String(page));
+	return `/admin/vectors?${params}`;
+}
+
+function canDelete(item: VectorIndexItem): boolean {
+	return item.indexedVersion !== null || item.chunkCount > 0;
+}
+---
+
+<AdminLayout title="向量库" active="vectors" wide description="公开文章的分块与 Embedding 索引">
+	<section class="summary-grid vector-summary-grid" aria-label="向量状态">
+		<div class="summary-item"><span>公开文章</span><strong>{result.summary.total}</strong></div>
+		<div class="summary-item"><span>已是最新</span><strong>{result.summary.ready}</strong></div>
+		<div class="summary-item"><span>待处理</span><strong>{result.summary.attention}</strong></div>
+		<div class="summary-item"><span>上次中断</span><strong>{result.summary.processing}</strong></div>
+	</section>
+
+	<form class="vector-filters" method="get">
+		<label class="filter-search">
+			<span class="sr-only">搜索文章</span>
+			<input type="search" name="query" value={filters.query} placeholder="搜索标题或 Slug" maxlength="100" />
+		</label>
+		<label>
+			<span class="sr-only">向量状态</span>
+			<select name="status">
+				<option value="all" selected={filters.status === 'all'}>全部状态</option>
+				<option value="attention" selected={filters.status === 'attention'}>待处理</option>
+				<option value="ready" selected={filters.status === 'ready'}>已是最新</option>
+				<option value="unindexed" selected={filters.status === 'unindexed'}>未向量化</option>
+				<option value="stale" selected={filters.status === 'stale'}>已过期</option>
+				<option value="processing" selected={filters.status === 'processing'}>上次中断</option>
+				<option value="failed" selected={filters.status === 'failed'}>失败</option>
+			</select>
+		</label>
+		<button class="secondary-button" type="submit">筛选</button>
+	</form>
+
+	<p class="form-message vector-page-message" id="vector-page-message" role="alert" aria-live="polite"></p>
+	<section class="data-surface vector-table-surface">
+		{result.items.length === 0 ? (
+			<div class="empty-state">没有符合条件的公开文章</div>
+		) : (
+			<div class="vector-table">
+				<div class="vector-table-head" aria-hidden="true">
+					<span>文章</span><span>状态</span><span>版本</span><span>分块</span><span>公开更新</span><span>操作</span>
+				</div>
+				{result.items.map((item) => (
+					<article class="vector-table-row" data-vector-row={item.postId}>
+						<div class="vector-article-cell">
+							<a href={`/admin/posts/${item.postId}`} title={item.title}>{item.title}</a>
+							<small>/{item.slug}</small>
+						</div>
+						<span class:list={["status-badge", `vector-${item.state}`]} data-vector-status>
+							{stateDetails[item.state].label}
+						</span>
+						<div class="vector-version-cell">
+							<span>公开 v{item.publicVersion}</span>
+							<small>{item.indexedVersion === null ? '向量 -' : `向量 v${item.indexedVersion}`}</small>
+						</div>
+						<span class="vector-chunk-count">{item.chunkCount || '-'}</span>
+						<time datetime={item.updatedAt}>{formatDate(item.updatedAt)}</time>
+						<div class="vector-actions">
+							<button
+								class="secondary-button vector-index-button"
+								type="button"
+								data-index-post={item.postId}
+								data-default-label={stateDetails[item.state].action}
+							>{stateDetails[item.state].action}</button>
+							{canDelete(item) && (
+								<button
+									class="danger-button vector-delete-button"
+									type="button"
+									data-delete-vectors={item.postId}
+									data-post-title={item.title}
+								>删除</button>
+							)}
+						</div>
+					</article>
+				))}
+			</div>
+		)}
+	</section>
+
+	{result.totalPages > 1 && (
+		<nav class="pagination" aria-label="向量文章分页">
+			<a class:list={[{ disabled: result.page <= 1 }]} href={result.page > 1 ? pageUrl(result.page - 1) : undefined}>上一页</a>
+			<span>{result.page} / {result.totalPages}</span>
+			<a class:list={[{ disabled: result.page >= result.totalPages }]} href={result.page < result.totalPages ? pageUrl(result.page + 1) : undefined}>下一页</a>
+		</nav>
+	)}
+
+	<dialog id="delete-vectors-dialog">
+		<div class="dialog-content">
+			<h2>删除文章向量</h2>
+			<p class="dialog-note">将删除 <strong id="delete-vector-title"></strong> 的所有向量分块。</p>
+			<div class="dialog-actions">
+				<button class="secondary-button" id="cancel-delete-vectors" type="button">取消</button>
+				<button class="danger-button" id="confirm-delete-vectors" type="button">删除</button>
+			</div>
+		</div>
+	</dialog>
+
+	<script>
+		const message = document.querySelector<HTMLElement>('#vector-page-message');
+		const deleteDialog = document.querySelector<HTMLDialogElement>('#delete-vectors-dialog');
+		const deleteTitle = document.querySelector<HTMLElement>('#delete-vector-title');
+		const confirmDelete = document.querySelector<HTMLButtonElement>('#confirm-delete-vectors');
+		let selectedPostId = '';
+
+		async function problemDetail(response: Response, fallback: string): Promise<string> {
+			if (response.status === 204) return fallback;
+			const problem = await response.json() as { detail?: string };
+			return problem.detail ?? fallback;
+		}
+
+		const actionButtons = Array.from(
+			document.querySelectorAll<HTMLButtonElement>('.vector-actions button')
+		);
+		let indexingInProgress = false;
+
+		document.querySelectorAll<HTMLButtonElement>('[data-index-post]').forEach((button) => {
+			button.addEventListener('click', async () => {
+				const postId = button.dataset.indexPost;
+				if (!postId || indexingInProgress) return;
+				indexingInProgress = true;
+				actionButtons.forEach((item) => { item.disabled = true; });
+				button.textContent = '处理中…';
+				if (message) message.textContent = '';
+				try {
+					const response = await fetch(`/api/admin/vectors/${postId}`, { method: 'POST' });
+					if (!response.ok) throw new Error(await problemDetail(response, '向量化失败。'));
+					window.location.reload();
+				} catch (error) {
+					if (message) message.textContent = error instanceof Error ? error.message : '向量化失败。';
+					button.textContent = button.dataset.defaultLabel ?? '重试';
+					actionButtons.forEach((item) => { item.disabled = false; });
+					indexingInProgress = false;
+				}
+			});
+		});
+
+		document.querySelectorAll<HTMLButtonElement>('[data-delete-vectors]').forEach((button) => {
+			button.addEventListener('click', () => {
+				selectedPostId = button.dataset.deleteVectors ?? '';
+				if (deleteTitle) deleteTitle.textContent = button.dataset.postTitle ?? '';
+				deleteDialog?.showModal();
+			});
+		});
+
+		document.querySelector('#cancel-delete-vectors')?.addEventListener('click', () => deleteDialog?.close());
+		confirmDelete?.addEventListener('click', async () => {
+			if (!selectedPostId || !confirmDelete) return;
+			confirmDelete.disabled = true;
+			try {
+				const response = await fetch(`/api/admin/vectors/${selectedPostId}`, { method: 'DELETE' });
+				if (!response.ok) throw new Error(await problemDetail(response, '删除向量失败。'));
+				window.location.reload();
+			} catch (error) {
+				deleteDialog?.close();
+				if (message) message.textContent = error instanceof Error ? error.message : '删除向量失败。';
+				confirmDelete.disabled = false;
+			}
+		});
+	</script>
+</AdminLayout>

@@ -1,0 +1,70 @@
+---
+import { isFileMode } from '../config/deployment';
+import { siteConfig } from '../config/site';
+import SiteLayout from '../layouts/SiteLayout.astro';
+import { getSiteCopy, resolveSiteLocale } from '../lib/i18n';
+import { createRuntimePostService } from '@public-content';
+import { homePageHref } from '../lib/public-paths';
+
+export const prerender = false;
+
+interface Props { pageNumber?: number }
+const requestedPage = Astro.props.pageNumber ?? Number(isFileMode ? 1 : Astro.url.searchParams.get('page') ?? 1);
+const page = Number.isInteger(requestedPage) && requestedPage > 0 && requestedPage <= 100_000
+	? requestedPage
+	: 1;
+const result = await createRuntimePostService(Astro.locals.database).listPublished(page, 10);
+const locale = resolveSiteLocale(isFileMode ? undefined : Astro.cookies.get(siteConfig.localeCookie)?.value);
+const copy = getSiteCopy(locale);
+
+function formatDate(value: string | null) {
+	if (!value) return '';
+	return new Date(value).toLocaleDateString(locale, { year: 'numeric', month: 'short', day: 'numeric' });
+}
+---
+
+<SiteLayout locale={locale}>
+	<section class="post-index" aria-labelledby="latest-heading">
+		<header class="index-heading">
+			<h2 id="latest-heading">{copy.home.latestPosts}</h2>
+			<span>{result.total.toLocaleString(locale)} {copy.home.articleCount}</span>
+		</header>
+		{result.items.length === 0 ? (
+			<div class="public-empty" data-glass><p>{copy.home.empty}</p></div>
+		) : (
+			<div class="public-post-list">
+				{result.items.map((post, index) => (
+					<article class="public-post-row" data-glass data-glass-hot>
+						<div class="post-index-meta">
+							<span class="post-ordinal">{String((page - 1) * 10 + index + 1).padStart(2, '0')}</span>
+							<time datetime={post.publishedAt ?? undefined}>{formatDate(post.publishedAt)}</time>
+						</div>
+						<div class="public-post-copy">
+							<div class="post-meta"><span>{post.category ?? copy.home.defaultCategory}</span></div>
+							<h3><a href={`/posts/${post.slug}`}>{post.title}</a></h3>
+							{post.excerpt && <p>{post.excerpt}</p>}
+							<div class="post-stats" aria-label={`${post.wordCount.toLocaleString(locale)} ${copy.home.wordCount}, ${post.readingMinutes} ${copy.home.readingTime}`}>
+								<span>{post.wordCount.toLocaleString(locale)} {copy.home.wordCount}</span>
+								<span>{post.readingMinutes} {copy.home.readingTime}</span>
+							</div>
+						</div>
+					</article>
+				))}
+			</div>
+		)}
+
+		<nav class="public-pagination" data-glass data-glass-strength="0.5" aria-label={copy.home.latestPosts}>
+			{page > 1 ? (
+				<a class="pagination-link" href={homePageHref(page - 1)}>{copy.home.newer}</a>
+			) : (
+				<span class="pagination-link is-disabled" aria-disabled="true">{copy.home.newer}</span>
+			)}
+			<span class="pagination-status">{page} / {result.totalPages}</span>
+			{page < result.totalPages ? (
+				<a class="pagination-link" href={homePageHref(page + 1)}>{copy.home.older}</a>
+			) : (
+				<span class="pagination-link is-disabled" aria-disabled="true">{copy.home.older}</span>
+			)}
+		</nav>
+	</section>
+</SiteLayout>

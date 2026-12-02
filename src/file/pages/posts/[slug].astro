@@ -1,0 +1,7 @@
+---
+import Post from '../../../pages/posts/[slug].astro';
+import { getPublicStaticPaths } from '../../../server/public/file';
+
+export const getStaticPaths = getPublicStaticPaths;
+---
+<Post />

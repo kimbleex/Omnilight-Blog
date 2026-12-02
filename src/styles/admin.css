@@ -1,0 +1,10 @@
+/*
+ * Admin UI: same liquid glass language as the public site (tokens.css), but
+ * without the WebGL sheet. Data-heavy screens use denser frosted panels via
+ * CSS backdrop-filter so tables stay readable over the wallpaper.
+ */
+@import "./public/tokens.css";
+@import "./admin/base.css";
+@import "./admin/layout.css";
+@import "./admin/controls.css";
+@import "./admin/pages.css";

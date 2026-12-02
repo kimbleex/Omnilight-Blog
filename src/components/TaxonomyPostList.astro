@@ -1,0 +1,106 @@
+---
+import type { SiteLocale } from '../config/site';
+import { getSiteCopy } from '../lib/i18n';
+import type { PublicPostList } from '../server/posts/types';
+import type { PublicTaxonomy } from '../server/taxonomies/types';
+import { taxonomyHref } from '../lib/public-paths';
+
+interface Props {
+	kind: 'category' | 'tag';
+	locale: SiteLocale;
+	taxonomies: PublicTaxonomy[];
+	selectedSlug: string;
+	result: PublicPostList;
+}
+
+const { kind, locale, taxonomies, selectedSlug, result } = Astro.props;
+const copy = getSiteCopy(locale);
+const isCategory = kind === 'category';
+const title = isCategory ? copy.taxonomy.categoriesTitle : copy.taxonomy.tagsTitle;
+const description = isCategory
+	? copy.taxonomy.categoriesDescription
+	: copy.taxonomy.tagsDescription;
+const allLabel = isCategory ? copy.taxonomy.allCategories : copy.taxonomy.allTags;
+
+function formatDate(value: string | null) {
+	if (!value) return '';
+	return new Date(value).toLocaleDateString(locale, {
+		year: 'numeric',
+		month: 'short',
+		day: 'numeric'
+	});
+}
+
+function filterHref(slug: string): string {
+	return taxonomyHref(kind, slug);
+}
+
+function pageHref(page: number): string {
+	return taxonomyHref(kind, selectedSlug, page);
+}
+---
+
+<section class="taxonomy-page" aria-labelledby="taxonomy-heading">
+	<header class="taxonomy-page-heading">
+		<div>
+			<h1 id="taxonomy-heading">{title}</h1>
+			<p>{description}</p>
+		</div>
+		<span>{result.total.toLocaleString(locale)} {copy.home.articleCount}</span>
+	</header>
+
+	<nav class="taxonomy-filters" data-glass data-glass-strength="0.6" aria-label={title}>
+		<a href={filterHref('')} aria-current={!selectedSlug ? 'page' : undefined}>
+			<span>{allLabel}</span>
+		</a>
+		{taxonomies.map((taxonomy) => (
+			<a href={filterHref(taxonomy.slug)} aria-current={selectedSlug === taxonomy.slug ? 'page' : undefined}>
+				<span>{isCategory ? taxonomy.name : `#${taxonomy.name}`}</span>
+				<small>{taxonomy.postCount}</small>
+			</a>
+		))}
+	</nav>
+
+	{result.items.length === 0 ? (
+		<div class="public-empty" data-glass><p>{copy.home.empty}</p></div>
+	) : (
+		<div class="public-post-list">
+			{result.items.map((post, index) => (
+				<article class="public-post-row" data-glass data-glass-hot>
+					<div class="post-index-meta">
+						<span class="post-ordinal">{String((result.page - 1) * result.pageSize + index + 1).padStart(2, '0')}</span>
+						<time datetime={post.publishedAt ?? undefined}>{formatDate(post.publishedAt)}</time>
+					</div>
+					<div class="public-post-copy">
+						<div class="post-meta"><span>{post.category ?? copy.home.defaultCategory}</span></div>
+						<h2><a href={`/posts/${post.slug}`}>{post.title}</a></h2>
+						{post.excerpt && <p>{post.excerpt}</p>}
+						{post.tags.length > 0 && (
+							<div class="post-tags">{post.tags.map((tag) => <span>#{tag}</span>)}</div>
+						)}
+						<div class="post-stats">
+							<span>{post.wordCount.toLocaleString(locale)} {copy.home.wordCount}</span>
+							<span>{post.readingMinutes} {copy.home.readingTime}</span>
+						</div>
+					</div>
+				</article>
+			))}
+		</div>
+	)}
+
+	{result.totalPages > 1 && (
+		<nav class="public-pagination" data-glass data-glass-strength="0.5" aria-label={title}>
+			{result.page > 1 ? (
+				<a class="pagination-link" href={pageHref(result.page - 1)}>{copy.home.newer}</a>
+			) : (
+				<span class="pagination-link is-disabled" aria-disabled="true">{copy.home.newer}</span>
+			)}
+			<span class="pagination-status">{result.page} / {result.totalPages}</span>
+			{result.page < result.totalPages ? (
+				<a class="pagination-link" href={pageHref(result.page + 1)}>{copy.home.older}</a>
+			) : (
+				<span class="pagination-link is-disabled" aria-disabled="true">{copy.home.older}</span>
+			)}
+		</nav>
+	)}
+</section>

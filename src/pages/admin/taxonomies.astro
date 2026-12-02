@@ -1,0 +1,147 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { createRuntimeTaxonomyService } from '../../server/taxonomies/runtime';
+
+const result = await createRuntimeTaxonomyService(Astro.locals.database).listAdmin();
+---
+
+<AdminLayout title="分类与标签" active="taxonomies" description="分类每篇最多一个，标签最多十二个">
+	<p class="form-message taxonomy-page-message" id="taxonomy-page-message" role="alert" aria-live="polite"></p>
+
+	<div class="taxonomy-admin-grid">
+		<section class="data-surface taxonomy-panel" aria-labelledby="category-heading">
+			<header class="taxonomy-panel-heading">
+				<div>
+					<h2 id="category-heading">分类</h2>
+					<span>{result.categories.length} 个分类</span>
+				</div>
+				<p>每篇文章最多选择一个分类</p>
+			</header>
+			<form class="taxonomy-create-form" data-taxonomy-form data-endpoint="/api/admin/taxonomies/categories">
+				<label>
+					<span class="sr-only">分类名称</span>
+					<input name="name" type="text" maxlength="80" placeholder="输入分类名称" required />
+				</label>
+				<button class="primary-button" type="submit">新增分类</button>
+			</form>
+			<div class="taxonomy-list">
+				{result.categories.length === 0 ? (
+					<div class="taxonomy-empty">还没有分类</div>
+				) : result.categories.map((category) => (
+					<article class="taxonomy-row">
+						<div>
+							<strong>{category.name}</strong>
+							<code>/{category.slug}</code>
+						</div>
+						<span>{category.postCount} 篇文章</span>
+						<button
+							class="danger-button taxonomy-delete-button"
+							type="button"
+							data-taxonomy-delete={`/api/admin/taxonomies/categories/${category.id}`}
+							data-taxonomy-kind="分类"
+							data-taxonomy-name={category.name}
+							data-taxonomy-count={category.postCount}
+						>删除</button>
+					</article>
+				))}
+			</div>
+		</section>
+
+		<section class="data-surface taxonomy-panel" aria-labelledby="tag-heading">
+			<header class="taxonomy-panel-heading">
+				<div>
+					<h2 id="tag-heading">标签</h2>
+					<span>{result.tags.length} 个标签</span>
+				</div>
+				<p>每篇文章最多选择十二个标签</p>
+			</header>
+			<form class="taxonomy-create-form" data-taxonomy-form data-endpoint="/api/admin/taxonomies/tags">
+				<label>
+					<span class="sr-only">标签名称</span>
+					<input name="name" type="text" maxlength="80" placeholder="输入标签名称" required />
+				</label>
+				<button class="primary-button" type="submit">新增标签</button>
+			</form>
+			<div class="taxonomy-list">
+				{result.tags.length === 0 ? (
+					<div class="taxonomy-empty">还没有标签</div>
+				) : result.tags.map((tag) => (
+					<article class="taxonomy-row">
+						<div>
+							<strong>{tag.name}</strong>
+							<code>/{tag.slug}</code>
+						</div>
+						<span>{tag.postCount} 篇文章</span>
+						<button
+							class="danger-button taxonomy-delete-button"
+							type="button"
+							data-taxonomy-delete={`/api/admin/taxonomies/tags/${tag.id}`}
+							data-taxonomy-kind="标签"
+							data-taxonomy-name={tag.name}
+							data-taxonomy-count={tag.postCount}
+						>删除</button>
+					</article>
+				))}
+			</div>
+		</section>
+	</div>
+
+	<script>
+		const message = document.querySelector<HTMLElement>('#taxonomy-page-message');
+
+		document.querySelectorAll<HTMLFormElement>('[data-taxonomy-form]').forEach((form) => {
+			form.addEventListener('submit', async (event) => {
+				event.preventDefault();
+				const button = form.querySelector<HTMLButtonElement>('button[type="submit"]');
+				const input = form.querySelector<HTMLInputElement>('input[name="name"]');
+				const name = input?.value.trim() ?? '';
+				const endpoint = form.dataset.endpoint;
+				if (!name || !endpoint || !button) return;
+				button.disabled = true;
+				if (message) message.textContent = '';
+				try {
+					const response = await fetch(endpoint, {
+						method: 'POST',
+						headers: { 'content-type': 'application/json' },
+						body: JSON.stringify({ name })
+					});
+					if (!response.ok) {
+						const problem = await response.json() as { detail?: string };
+						throw new Error(problem.detail ?? '新增失败。');
+					}
+					window.location.reload();
+				} catch (error) {
+					if (message) message.textContent = error instanceof Error ? error.message : '新增失败。';
+					button.disabled = false;
+				}
+			});
+		});
+
+		document.querySelectorAll<HTMLButtonElement>('[data-taxonomy-delete]').forEach((button) => {
+			button.addEventListener('click', async () => {
+				const endpoint = button.dataset.taxonomyDelete;
+				const kind = button.dataset.taxonomyKind ?? '项目';
+				const name = button.dataset.taxonomyName ?? '';
+				const count = Number(button.dataset.taxonomyCount ?? 0);
+				if (!endpoint) return;
+				const impact = count > 0
+					? `\n\n当前有 ${count} 篇文章使用它，删除后这些文章的${kind}关联会被清空。`
+					: '';
+				if (!window.confirm(`删除${kind}“${name}”？${impact}`)) return;
+				button.disabled = true;
+				if (message) message.textContent = '';
+				try {
+					const response = await fetch(endpoint, { method: 'DELETE' });
+					if (!response.ok) {
+						const problem = await response.json() as { detail?: string };
+						throw new Error(problem.detail ?? '删除失败。');
+					}
+					window.location.reload();
+				} catch (error) {
+					if (message) message.textContent = error instanceof Error ? error.message : '删除失败。';
+					button.disabled = false;
+				}
+			});
+		});
+	</script>
+</AdminLayout>

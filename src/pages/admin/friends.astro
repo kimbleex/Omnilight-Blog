@@ -1,0 +1,287 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { createRuntimeFriendService } from '../../server/friends/runtime';
+
+const service = await createRuntimeFriendService(Astro.locals.database);
+let friends;
+try {
+	friends = await service.listAdmin();
+} finally {
+	service.close();
+}
+---
+
+<AdminLayout title="友链管理" active="friends" description={`${friends.length} 个友链`}>
+	<button class="primary-button" slot="actions" id="create-friend-button" type="button">新增友链</button>
+
+	<p class="form-message friend-page-message" id="friend-page-message" role="alert" aria-live="polite"></p>
+	<section class="data-surface friend-admin-surface">
+		{friends.length === 0 ? (
+			<div class="empty-state">还没有友链</div>
+		) : (
+			<div class="friend-admin-list">
+				{friends.map((friend) => (
+					<article class="friend-admin-row">
+						<img src={friend.avatar} alt="" width="52" height="52" loading="lazy" referrerpolicy="no-referrer" />
+						<div class="friend-admin-copy">
+							<div>
+								<strong>{friend.title}</strong>
+								<span class:list={["status-badge", friend.enabled ? "enabled" : "disabled"]}>{friend.enabled ? '展示中' : '已隐藏'}</span>
+							</div>
+							<a href={friend.url} target="_blank" rel="noopener noreferrer">{friend.url}</a>
+							<small>{friend.avatarAssetId ? 'R2 头像' : '外链头像'} · 排序 {friend.sortOrder}</small>
+						</div>
+						<div class="friend-admin-tags">
+							{friend.tags.map((tag) => <span>{tag}</span>)}
+						</div>
+						<div class="friend-admin-actions">
+							<button class="secondary-button" type="button" data-edit-friend={JSON.stringify(friend)}>编辑</button>
+							<button class="danger-button" type="button" data-delete-friend={friend.id} data-friend-title={friend.title}>删除</button>
+						</div>
+					</article>
+				))}
+			</div>
+		)}
+	</section>
+
+	<dialog id="friend-dialog">
+		<div class="dialog-content friend-dialog-content">
+			<h2 id="friend-dialog-title">新增友链</h2>
+			<form class="dialog-form" id="friend-form">
+				<input id="friend-id" type="hidden" />
+				<div class="friend-form-grid">
+					<div class="field">
+						<label for="friend-title">名称</label>
+						<input id="friend-title" name="title" maxlength="80" required />
+					</div>
+					<div class="field">
+						<label for="friend-url">站点链接</label>
+						<input id="friend-url" name="url" type="url" maxlength="2048" required />
+					</div>
+				</div>
+
+				<fieldset class="friend-avatar-fieldset">
+					<legend>头像</legend>
+					<div class="avatar-source-switch" role="radiogroup" aria-label="头像来源">
+						<label><input type="radio" name="avatarSource" value="upload" checked /><span>本地上传</span></label>
+						<label><input type="radio" name="avatarSource" value="url" /><span>图片链接</span></label>
+					</div>
+					<div class="friend-avatar-control" data-avatar-control="upload">
+						<label class="friend-file-picker" for="friend-avatar-file">
+							<input id="friend-avatar-file" name="avatarFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" />
+							<span>选择图片</span>
+							<small id="friend-avatar-file-name">未选择文件</small>
+						</label>
+					</div>
+					<div class="friend-avatar-control" data-avatar-control="url" hidden>
+						<div class="field">
+							<label for="friend-avatar-url">完整图片链接</label>
+							<input id="friend-avatar-url" name="avatarUrl" type="url" maxlength="2048" />
+						</div>
+					</div>
+					<div class="friend-avatar-current" id="friend-avatar-current" hidden>
+						<img id="friend-avatar-preview" src="" alt="" width="44" height="44" />
+						<span id="friend-avatar-current-label"></span>
+					</div>
+				</fieldset>
+
+				<div class="field">
+					<label for="friend-description">简介</label>
+					<textarea id="friend-description" name="description" maxlength="300" rows="3"></textarea>
+				</div>
+				<div class="friend-form-grid">
+					<div class="field">
+						<label for="friend-tags">标签</label>
+						<input id="friend-tags" name="tags" maxlength="240" placeholder="使用逗号分隔" />
+					</div>
+					<div class="field">
+						<label for="friend-sort-order">排序</label>
+						<input id="friend-sort-order" name="sortOrder" type="number" min="-10000" max="10000" value="0" required />
+					</div>
+				</div>
+				<label class="friend-enabled-field">
+					<input id="friend-enabled" name="enabled" type="checkbox" checked />
+					<span>在公开友链页展示</span>
+				</label>
+				<p class="form-message" id="friend-dialog-message" role="alert" aria-live="polite"></p>
+				<div class="dialog-actions">
+					<button class="secondary-button" id="cancel-friend" type="button">取消</button>
+					<button class="primary-button" type="submit">保存</button>
+				</div>
+			</form>
+		</div>
+	</dialog>
+
+	<script>
+		interface ManagedFriend {
+			id: string;
+			title: string;
+			url: string;
+			avatar: string;
+			avatarUrl: string | null;
+			avatarAssetId: string | null;
+			description: string;
+			tags: string[];
+			sortOrder: number;
+			enabled: boolean;
+		}
+
+		const dialog = document.querySelector<HTMLDialogElement>('#friend-dialog');
+		const form = document.querySelector<HTMLFormElement>('#friend-form');
+		const dialogTitle = document.querySelector<HTMLElement>('#friend-dialog-title');
+		const dialogMessage = document.querySelector<HTMLElement>('#friend-dialog-message');
+		const pageMessage = document.querySelector<HTMLElement>('#friend-page-message');
+		const friendIdInput = document.querySelector<HTMLInputElement>('#friend-id');
+		const fileInput = document.querySelector<HTMLInputElement>('#friend-avatar-file');
+		const fileName = document.querySelector<HTMLElement>('#friend-avatar-file-name');
+		const avatarUrlInput = document.querySelector<HTMLInputElement>('#friend-avatar-url');
+		const avatarCurrent = document.querySelector<HTMLElement>('#friend-avatar-current');
+		const avatarPreview = document.querySelector<HTMLImageElement>('#friend-avatar-preview');
+		const avatarCurrentLabel = document.querySelector<HTMLElement>('#friend-avatar-current-label');
+		let currentAvatarAssetId: string | null = null;
+
+		function setAvatarSource(source: 'upload' | 'url') {
+			document.querySelectorAll<HTMLElement>('[data-avatar-control]').forEach((control) => {
+				control.hidden = control.dataset.avatarControl !== source;
+			});
+			const radio = form?.querySelector<HTMLInputElement>(`input[name="avatarSource"][value="${source}"]`);
+			if (radio) radio.checked = true;
+			if (fileInput) fileInput.disabled = source !== 'upload';
+			if (avatarUrlInput) avatarUrlInput.disabled = source !== 'url';
+		}
+
+		function showCurrentAvatar(friend: ManagedFriend | null) {
+			if (!avatarCurrent || !avatarPreview || !avatarCurrentLabel) return;
+			avatarCurrent.hidden = !friend;
+			if (!friend) return;
+			avatarPreview.src = friend.avatar;
+			avatarCurrentLabel.textContent = friend.avatarAssetId ? '当前 R2 头像' : '当前外链头像';
+		}
+
+		function openCreateDialog() {
+			form?.reset();
+			if (friendIdInput) friendIdInput.value = '';
+			if (dialogTitle) dialogTitle.textContent = '新增友链';
+			if (dialogMessage) dialogMessage.textContent = '';
+			if (fileName) fileName.textContent = '未选择文件';
+			currentAvatarAssetId = null;
+			setAvatarSource('upload');
+			showCurrentAvatar(null);
+			dialog?.showModal();
+		}
+
+		function openEditDialog(friend: ManagedFriend) {
+			form?.reset();
+			if (friendIdInput) friendIdInput.value = friend.id;
+			if (dialogTitle) dialogTitle.textContent = '编辑友链';
+			if (dialogMessage) dialogMessage.textContent = '';
+			const setValue = (selector: string, value: string) => {
+				const input = form?.querySelector<HTMLInputElement | HTMLTextAreaElement>(selector);
+				if (input) input.value = value;
+			};
+			setValue('[name="title"]', friend.title);
+			setValue('[name="url"]', friend.url);
+			setValue('[name="description"]', friend.description);
+			setValue('[name="tags"]', friend.tags.join(', '));
+			setValue('[name="sortOrder"]', String(friend.sortOrder));
+			const enabled = form?.querySelector<HTMLInputElement>('[name="enabled"]');
+			if (enabled) enabled.checked = friend.enabled;
+			currentAvatarAssetId = friend.avatarAssetId;
+			if (avatarUrlInput) avatarUrlInput.value = friend.avatarUrl ?? '';
+			if (fileInput) fileInput.value = '';
+			if (fileName) fileName.textContent = friend.avatarAssetId ? '保留当前图片，或选择新图片' : '未选择文件';
+			setAvatarSource(friend.avatarAssetId ? 'upload' : 'url');
+			showCurrentAvatar(friend);
+			dialog?.showModal();
+		}
+
+		document.querySelector('#create-friend-button')?.addEventListener('click', openCreateDialog);
+		document.querySelector('#cancel-friend')?.addEventListener('click', () => dialog?.close());
+		document.querySelectorAll<HTMLInputElement>('input[name="avatarSource"]').forEach((radio) => {
+			radio.addEventListener('change', () => setAvatarSource(radio.value as 'upload' | 'url'));
+		});
+		fileInput?.addEventListener('change', () => {
+			if (fileName) fileName.textContent = fileInput.files?.[0]?.name ?? '未选择文件';
+		});
+
+		document.querySelectorAll<HTMLButtonElement>('[data-edit-friend]').forEach((button) => {
+			button.addEventListener('click', () => {
+				const value = button.dataset.editFriend;
+				if (value) openEditDialog(JSON.parse(value) as ManagedFriend);
+			});
+		});
+
+		document.querySelectorAll<HTMLButtonElement>('[data-delete-friend]').forEach((button) => {
+			button.addEventListener('click', async () => {
+				const friendId = button.dataset.deleteFriend;
+				if (!friendId || !window.confirm(`删除友链“${button.dataset.friendTitle ?? ''}”？`)) return;
+				button.disabled = true;
+				try {
+					const response = await fetch(`/api/admin/friends/${friendId}`, { method: 'DELETE' });
+					if (!response.ok) {
+						const problem = await response.json() as { detail?: string };
+						throw new Error(problem.detail ?? '删除失败。');
+					}
+					window.location.reload();
+				} catch (error) {
+					if (pageMessage) pageMessage.textContent = error instanceof Error ? error.message : '删除失败。';
+					button.disabled = false;
+				}
+			});
+		});
+
+		async function uploadAvatar(file: File): Promise<string> {
+			const body = new FormData();
+			body.set('file', file, file.name);
+			const response = await fetch('/api/admin/assets/images', { method: 'POST', body });
+			const result = await response.json() as { asset?: { id: string }; detail?: string };
+			if (!response.ok || !result.asset) throw new Error(result.detail ?? '头像上传失败。');
+			return result.asset.id;
+		}
+
+		form?.addEventListener('submit', async (event) => {
+			event.preventDefault();
+			const submit = form.querySelector<HTMLButtonElement>('button[type="submit"]');
+			if (!submit) return;
+			submit.disabled = true;
+			if (dialogMessage) dialogMessage.textContent = '';
+			const data = new FormData(form);
+			const source = String(data.get('avatarSource')) as 'upload' | 'url';
+			try {
+				let avatarAssetId: string | null = null;
+				let avatarUrl: string | null = null;
+				if (source === 'upload') {
+					const file = fileInput?.files?.[0];
+					avatarAssetId = file ? await uploadAvatar(file) : currentAvatarAssetId;
+					if (!avatarAssetId) throw new Error('请选择要上传的头像图片。');
+				} else {
+					avatarUrl = avatarUrlInput?.value.trim() || null;
+					if (!avatarUrl) throw new Error('请填写完整的图片链接。');
+				}
+
+				const friendId = friendIdInput?.value;
+				const response = await fetch(friendId ? `/api/admin/friends/${friendId}` : '/api/admin/friends', {
+					method: friendId ? 'PATCH' : 'POST',
+					headers: { 'content-type': 'application/json' },
+					body: JSON.stringify({
+						title: data.get('title'),
+						url: data.get('url'),
+						avatarUrl,
+						avatarAssetId,
+						description: data.get('description'),
+						tags: String(data.get('tags') ?? '').split(/[,，]/u).map((tag) => tag.trim()).filter(Boolean),
+						sortOrder: Number(data.get('sortOrder')),
+						enabled: data.get('enabled') === 'on'
+					})
+				});
+				const result = await response.json() as { detail?: string };
+				if (!response.ok) throw new Error(result.detail ?? '保存失败。');
+				dialog?.close();
+				window.location.reload();
+			} catch (error) {
+				if (dialogMessage) dialogMessage.textContent = error instanceof Error ? error.message : '保存失败。';
+				submit.disabled = false;
+			}
+		});
+	</script>
+</AdminLayout>

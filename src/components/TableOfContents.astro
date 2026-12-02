@@ -1,0 +1,15 @@
+---
+import type { TocEntry } from '../server/db/schema';
+
+interface Props { entries: TocEntry[] }
+const { entries } = Astro.props;
+---
+
+<ol>
+	{entries.map((entry) => (
+		<li>
+			<a href={`#${entry.anchor}`} data-toc-anchor={entry.anchor}>{entry.text}</a>
+			{entry.children && entry.children.length > 0 && <Astro.self entries={entry.children} />}
+		</li>
+	))}
+</ol>

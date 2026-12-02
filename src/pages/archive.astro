@@ -1,0 +1,63 @@
+---
+import { isFileMode } from '../config/deployment';
+import { siteConfig } from '../config/site';
+import SiteLayout from '../layouts/SiteLayout.astro';
+import { getSiteCopy, resolveSiteLocale } from '../lib/i18n';
+import { createRuntimePostService } from '@public-content';
+import type { ArchivePost } from '../server/posts/types';
+
+export const prerender = false;
+
+const locale = resolveSiteLocale(isFileMode ? undefined : Astro.cookies.get(siteConfig.localeCookie)?.value);
+const copy = getSiteCopy(locale);
+const posts = await createRuntimePostService(Astro.locals.database).listPublishedArchive();
+const groups: Array<{ year: string; posts: ArchivePost[] }> = [];
+
+for (const post of posts) {
+	const year = new Date(post.publishedAt).getFullYear().toString();
+	const current = groups.at(-1);
+	if (current?.year === year) current.posts.push(post);
+	else groups.push({ year, posts: [post] });
+}
+
+function formatMonthDay(value: string) {
+	return new Date(value).toLocaleDateString(locale, { month: '2-digit', day: '2-digit' });
+}
+
+function formatYear(year: string) {
+	return locale === 'zh-CN' ? `${year} 年` : year;
+}
+---
+
+<SiteLayout title={copy.chrome.archiveLabel} locale={locale}>
+	<section class="archive-page" aria-labelledby="archive-heading">
+		<header class="archive-page-heading">
+			<h1 id="archive-heading">{copy.chrome.archiveLabel}</h1>
+			<span>{posts.length.toLocaleString(locale)} {copy.home.articleCount}</span>
+		</header>
+
+		{groups.length === 0 ? (
+			<div class="public-empty" data-glass><p>{copy.home.empty}</p></div>
+		) : (
+			<div class="archive-groups">
+				{groups.map((group) => (
+					<section class="archive-year-group" data-glass aria-labelledby={`archive-year-${group.year}`}>
+						<header class="archive-year-heading">
+							<h2 id={`archive-year-${group.year}`}>{formatYear(group.year)}</h2>
+							<span>{group.posts.length.toLocaleString(locale)} {copy.home.articleCount}</span>
+						</header>
+						<div class="archive-posts">
+							{group.posts.map((post) => (
+								<article class="archive-post-row">
+									<time datetime={post.publishedAt}>{formatMonthDay(post.publishedAt)}</time>
+									<h3><a href={`/posts/${post.slug}`}>{post.title}</a></h3>
+									<span class="archive-category">{post.category ?? copy.home.defaultCategory}</span>
+								</article>
+							))}
+						</div>
+					</section>
+				))}
+			</div>
+		)}
+	</section>
+</SiteLayout>

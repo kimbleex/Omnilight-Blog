@@ -1,0 +1,350 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { createRuntimeSiteConfigService } from '../../server/site-config/runtime';
+
+const config = await createRuntimeSiteConfigService(Astro.locals.database).get();
+const imageAccept = 'image/png,image/jpeg,image/webp,image/gif,image/avif';
+---
+
+<AdminLayout title="站点配置" active="site" description="公开站点的身份、主页背景与管理后台名称">
+	<form
+		class="site-config-form"
+		id="site-config-form"
+		data-avatar-asset-id={config.avatarAssetId ?? ''}
+		data-avatar-url={config.avatar}
+		data-background-asset-id={config.backgroundAssetId ?? ''}
+		data-background-url={config.background ?? ''}
+	>
+		<section class="data-surface config-card" aria-labelledby="site-identity-heading">
+			<header class="config-card-heading">
+				<h2 id="site-identity-heading">站点身份</h2>
+				<p>显示在导航栏、页脚和浏览器标题中</p>
+			</header>
+			<div class="site-identity-editor">
+				<div class="site-config-avatar-preview">
+					<img id="site-avatar-preview" src={config.avatar} alt={config.avatarAlt} width="96" height="96" referrerpolicy="no-referrer" />
+					<strong id="site-profile-title">{config.title}</strong>
+				</div>
+				<div class="site-config-grid">
+					<div class="field">
+						<label for="site-title">站点标题</label>
+						<input id="site-title" name="title" value={config.title} maxlength="120" required />
+					</div>
+					<div class="field">
+						<label for="site-avatar-alt">头像替代文本</label>
+						<input id="site-avatar-alt" name="avatarAlt" value={config.avatarAlt} maxlength="180" required />
+					</div>
+					<div class="field site-config-field-wide">
+						<div class="field-label-row">
+							<span class="field-label">头像来源</span>
+							<span
+								class="binding-status"
+								id="site-avatar-binding-status"
+								data-state={config.avatarAssetId ? 'bound' : 'external'}
+							>{config.avatarAssetId ? 'R2 已绑定' : '地址图片'}</span>
+						</div>
+						<div class="segmented" role="radiogroup" aria-label="站点头像来源">
+							<label>
+								<input type="radio" name="avatarSource" value="upload" checked={Boolean(config.avatarAssetId)} />
+								<span>本地上传</span>
+							</label>
+							<label>
+								<input type="radio" name="avatarSource" value="url" checked={!config.avatarAssetId} />
+								<span>图片地址</span>
+							</label>
+						</div>
+						<div data-site-avatar-control="upload" hidden={!config.avatarAssetId}>
+							<label class="file-picker" for="site-avatar-file">
+								<input id="site-avatar-file" name="avatarFile" type="file" accept={imageAccept} />
+								<span>选择图片</span>
+								<small id="site-avatar-file-name">{config.avatarAssetId ? '保留当前图片，或选择新图片' : '未选择文件'}</small>
+							</label>
+						</div>
+						<div data-site-avatar-control="url" hidden={Boolean(config.avatarAssetId)}>
+							<input id="site-avatar" name="avatar" aria-label="头像图片地址" placeholder="https://…" value={config.avatarAssetId ? '' : config.avatar} maxlength="2048" required />
+						</div>
+					</div>
+				</div>
+			</div>
+		</section>
+
+		<section class="data-surface config-card" aria-labelledby="site-background-heading">
+			<header class="config-card-heading">
+				<h2 id="site-background-heading">主页背景</h2>
+				<p>液态玻璃折射的背景图。未设置时使用自动生成的彩色壁纸。</p>
+			</header>
+			<div class="site-background-editor">
+				<div class="site-background-preview" id="site-background-preview" data-empty={config.background ? undefined : ''}>
+					<img id="site-background-image" src={config.background ?? undefined} alt="主页背景预览" hidden={!config.background} />
+					<span class="site-background-badge" id="site-background-status">{config.background ? 'R2 已绑定' : '默认壁纸'}</span>
+				</div>
+				<div class="site-background-controls">
+					<label class="file-picker" for="site-background-file">
+						<input id="site-background-file" type="file" accept={imageAccept} />
+						<span>选择图片</span>
+						<small id="site-background-file-name">{config.background ? '保留当前背景，或选择新图片' : '未选择文件'}</small>
+					</label>
+					<button class="secondary-button" type="button" id="site-background-reset" hidden={!config.background}>恢复默认壁纸</button>
+					<p class="field-hint">建议使用 1920 × 1080 以上的横图，单张不超过 15 MB。保存后上传到 R2，可在「资源」中查看；深色模式会自动压暗。</p>
+				</div>
+			</div>
+		</section>
+
+		<section class="data-surface config-card" aria-labelledby="site-admin-heading">
+			<header class="config-card-heading">
+				<h2 id="site-admin-heading">管理后台</h2>
+				<p>侧边栏与浏览器标题中显示的名称</p>
+			</header>
+			<div class="site-config-grid">
+				<div class="field">
+					<label for="admin-title">管理端标题</label>
+					<input id="admin-title" name="adminTitle" value={config.adminTitle} maxlength="120" required />
+				</div>
+				<div class="field">
+					<label for="admin-name">管理员名称</label>
+					<input id="admin-name" name="adminName" value={config.adminName} maxlength="80" required />
+				</div>
+			</div>
+		</section>
+
+		<div class="sticky-actions">
+			<p class="form-message" id="site-config-message" role="status" aria-live="polite"></p>
+			<button class="primary-button" type="submit">保存配置</button>
+		</div>
+	</form>
+
+	<script>
+		interface UploadedAvatar {
+			id: string;
+			url: string;
+		}
+
+		const form = document.querySelector<HTMLFormElement>('#site-config-form');
+		const titleInput = document.querySelector<HTMLInputElement>('#site-title');
+		const avatarInput = document.querySelector<HTMLInputElement>('#site-avatar');
+		const avatarFileInput = document.querySelector<HTMLInputElement>('#site-avatar-file');
+		const avatarAltInput = document.querySelector<HTMLInputElement>('#site-avatar-alt');
+		const avatarPreview = document.querySelector<HTMLImageElement>('#site-avatar-preview');
+		const profileTitle = document.querySelector<HTMLElement>('#site-profile-title');
+		const avatarFileName = document.querySelector<HTMLElement>('#site-avatar-file-name');
+		const avatarBindingStatus = document.querySelector<HTMLElement>('#site-avatar-binding-status');
+		const avatarSourceRadios = document.querySelectorAll<HTMLInputElement>('input[name="avatarSource"]');
+		const avatarControls = document.querySelectorAll<HTMLElement>('[data-site-avatar-control]');
+		const message = document.querySelector<HTMLElement>('#site-config-message');
+		let currentAvatarAssetId = form?.dataset.avatarAssetId || null;
+		let currentAvatarUrl = form?.dataset.avatarUrl || '/favicon.svg';
+		let previewObjectUrl: string | null = null;
+
+		// Home background: always an uploaded image (or none = generated wallpaper).
+		const backgroundFileInput = document.querySelector<HTMLInputElement>('#site-background-file');
+		const backgroundFileName = document.querySelector<HTMLElement>('#site-background-file-name');
+		const backgroundPreview = document.querySelector<HTMLElement>('#site-background-preview');
+		const backgroundImage = document.querySelector<HTMLImageElement>('#site-background-image');
+		const backgroundStatus = document.querySelector<HTMLElement>('#site-background-status');
+		const backgroundReset = document.querySelector<HTMLButtonElement>('#site-background-reset');
+		let currentBackgroundUrl = form?.dataset.backgroundUrl || null;
+		let currentBackgroundAssetId = form?.dataset.backgroundAssetId || null;
+		let backgroundCleared = false;
+		let backgroundObjectUrl: string | null = null;
+
+		function renderBackground(): void {
+			const file = backgroundFileInput?.files?.[0];
+			const shown = file ? backgroundObjectUrl : backgroundCleared ? null : currentBackgroundUrl;
+			if (backgroundImage) {
+				backgroundImage.hidden = !shown;
+				if (shown) backgroundImage.src = shown;
+				else backgroundImage.removeAttribute('src');
+			}
+			backgroundPreview?.toggleAttribute('data-empty', !shown);
+			if (backgroundStatus) {
+				backgroundStatus.textContent = file || (backgroundCleared && currentBackgroundUrl)
+					? '等待保存'
+					: currentBackgroundUrl ? 'R2 已绑定' : '默认壁纸';
+			}
+			if (backgroundReset) backgroundReset.hidden = !shown;
+			if (backgroundFileName) {
+				backgroundFileName.textContent = file?.name ??
+					(currentBackgroundUrl && !backgroundCleared ? '保留当前背景，或选择新图片' : '未选择文件');
+			}
+		}
+
+		function selectedAvatarSource(): 'upload' | 'url' {
+			return document.querySelector<HTMLInputElement>('input[name="avatarSource"]:checked')?.value === 'upload'
+				? 'upload'
+				: 'url';
+		}
+
+		function updateBindingStatus(): void {
+			if (!avatarBindingStatus) return;
+			const source = selectedAvatarSource();
+			const hasNewFile = Boolean(avatarFileInput?.files?.[0]);
+			const externalUnchanged = !currentAvatarAssetId && avatarInput?.value.trim() === currentAvatarUrl;
+			if (source === 'upload' && currentAvatarAssetId && !hasNewFile) {
+				avatarBindingStatus.textContent = 'R2 已绑定';
+				avatarBindingStatus.dataset.state = 'bound';
+			} else if (source === 'url' && externalUnchanged) {
+				avatarBindingStatus.textContent = '地址图片';
+				avatarBindingStatus.dataset.state = 'external';
+			} else {
+				avatarBindingStatus.textContent = source === 'upload' && !hasNewFile ? '请选择图片' : '等待保存';
+				avatarBindingStatus.dataset.state = 'pending';
+			}
+		}
+
+		function updatePreview() {
+			if (avatarPreview) {
+				avatarPreview.src = selectedAvatarSource() === 'url'
+					? avatarInput?.value.trim() || '/favicon.svg'
+					: previewObjectUrl || currentAvatarUrl;
+				avatarPreview.alt = avatarAltInput?.value.trim() || '';
+			}
+			if (profileTitle) profileTitle.textContent = titleInput?.value.trim() || '未命名站点';
+		}
+
+		function setAvatarSource(source: 'upload' | 'url'): void {
+			avatarSourceRadios.forEach((radio) => {
+				radio.checked = radio.value === source;
+			});
+			avatarControls.forEach((control) => {
+				control.hidden = control.dataset.siteAvatarControl !== source;
+			});
+			if (avatarInput) avatarInput.disabled = source !== 'url';
+			if (avatarFileInput) avatarFileInput.disabled = source !== 'upload';
+			updatePreview();
+			updateBindingStatus();
+		}
+
+		// Uploads to R2 through the shared image endpoint, which also registers
+		// the file in the assets table (visible on the 资源 page).
+		async function uploadImage(file: File, failure: string): Promise<UploadedAvatar> {
+			const body = new FormData();
+			body.set('file', file, file.name);
+			const response = await fetch('/api/admin/assets/images', { method: 'POST', body });
+			const result = await response.json() as { asset?: UploadedAvatar; detail?: string };
+			if (!response.ok || !result.asset) throw new Error(result.detail ?? failure);
+			return result.asset;
+		}
+
+		titleInput?.addEventListener('input', updatePreview);
+		avatarInput?.addEventListener('input', () => {
+			updatePreview();
+			updateBindingStatus();
+		});
+		avatarAltInput?.addEventListener('input', updatePreview);
+		avatarSourceRadios.forEach((radio) => {
+			radio.addEventListener('change', () => setAvatarSource(radio.value as 'upload' | 'url'));
+		});
+		avatarFileInput?.addEventListener('change', () => {
+			if (previewObjectUrl) URL.revokeObjectURL(previewObjectUrl);
+			const file = avatarFileInput.files?.[0];
+			previewObjectUrl = file ? URL.createObjectURL(file) : null;
+			if (avatarFileName) avatarFileName.textContent = file?.name ?? (currentAvatarAssetId ? '保留当前图片，或选择新图片' : '未选择文件');
+			updatePreview();
+			updateBindingStatus();
+		});
+		setAvatarSource(currentAvatarAssetId ? 'upload' : 'url');
+
+		backgroundFileInput?.addEventListener('change', () => {
+			if (backgroundObjectUrl) URL.revokeObjectURL(backgroundObjectUrl);
+			const file = backgroundFileInput.files?.[0];
+			backgroundObjectUrl = file ? URL.createObjectURL(file) : null;
+			if (file) backgroundCleared = false;
+			renderBackground();
+		});
+		backgroundReset?.addEventListener('click', () => {
+			if (backgroundFileInput) backgroundFileInput.value = '';
+			if (backgroundObjectUrl) URL.revokeObjectURL(backgroundObjectUrl);
+			backgroundObjectUrl = null;
+			backgroundCleared = true;
+			renderBackground();
+		});
+
+		form?.addEventListener('submit', async (event) => {
+			event.preventDefault();
+			const button = form.querySelector<HTMLButtonElement>('button[type="submit"]');
+			if (!button) return;
+			button.disabled = true;
+			if (message) {
+				message.textContent = '';
+				delete message.dataset.state;
+			}
+			const data = new FormData(form);
+			try {
+				let avatar = avatarInput?.value.trim() || '';
+				let avatarAssetId: string | null = null;
+				if (selectedAvatarSource() === 'upload') {
+					const file = avatarFileInput?.files?.[0];
+					if (file) {
+						if (message) message.textContent = '正在上传头像...';
+						const uploaded = await uploadImage(file, '头像上传失败。');
+						avatar = uploaded.url;
+						avatarAssetId = uploaded.id;
+					} else {
+						avatar = currentAvatarUrl;
+						avatarAssetId = currentAvatarAssetId;
+					}
+					if (!avatarAssetId) throw new Error('请选择要上传的头像图片。');
+				}
+				let background = backgroundCleared ? null : currentBackgroundUrl;
+				let backgroundAssetId = backgroundCleared ? null : currentBackgroundAssetId;
+				const backgroundFile = backgroundFileInput?.files?.[0];
+				if (backgroundFile) {
+					if (message) message.textContent = '正在上传主页背景...';
+					const uploaded = await uploadImage(backgroundFile, '主页背景上传失败。');
+					background = uploaded.url;
+					backgroundAssetId = uploaded.id;
+				}
+				const response = await fetch('/api/admin/site-config', {
+					method: 'PATCH',
+					headers: { 'content-type': 'application/json' },
+					body: JSON.stringify({
+						title: data.get('title'),
+						avatar,
+						avatarAssetId,
+						avatarAlt: data.get('avatarAlt'),
+						adminTitle: data.get('adminTitle'),
+						adminName: data.get('adminName'),
+						background,
+						backgroundAssetId
+					})
+				});
+				const result = await response.json() as {
+					config?: {
+						avatar: string;
+						avatarAssetId: string | null;
+						background: string | null;
+						backgroundAssetId: string | null;
+					};
+					detail?: string;
+				};
+				if (!response.ok || !result.config) throw new Error(result.detail ?? '保存失败。');
+				currentAvatarUrl = result.config.avatar;
+				currentAvatarAssetId = result.config.avatarAssetId;
+				if (previewObjectUrl) URL.revokeObjectURL(previewObjectUrl);
+				previewObjectUrl = null;
+				if (avatarFileInput) avatarFileInput.value = '';
+				if (avatarFileName) avatarFileName.textContent = currentAvatarAssetId ? '保留当前图片，或选择新图片' : '未选择文件';
+				if (avatarInput) avatarInput.value = currentAvatarAssetId ? '' : currentAvatarUrl;
+				setAvatarSource(currentAvatarAssetId ? 'upload' : 'url');
+				currentBackgroundUrl = result.config.background;
+				currentBackgroundAssetId = result.config.backgroundAssetId;
+				backgroundCleared = false;
+				if (backgroundObjectUrl) URL.revokeObjectURL(backgroundObjectUrl);
+				backgroundObjectUrl = null;
+				if (backgroundFileInput) backgroundFileInput.value = '';
+				renderBackground();
+				if (message) {
+					message.textContent = '配置已保存。';
+					message.dataset.state = 'success';
+				}
+			} catch (error) {
+				if (message) {
+					message.textContent = error instanceof Error ? error.message : '保存失败。';
+					message.dataset.state = 'error';
+				}
+			} finally {
+				button.disabled = false;
+			}
+		});
+	</script>
+</AdminLayout>

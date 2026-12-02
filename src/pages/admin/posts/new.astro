@@ -1,0 +1,12 @@
+---
+import PostEditor from '../../../islands/PostEditor';
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import { createRuntimeTaxonomyService } from '../../../server/taxonomies/runtime';
+import '../../../styles/editor.css';
+
+const taxonomyOptions = await createRuntimeTaxonomyService(Astro.locals.database).listOptions();
+---
+
+<AdminLayout title="新建文章" active="posts" wide header={false}>
+	<PostEditor initialPost={null} taxonomyOptions={taxonomyOptions} client:load />
+</AdminLayout>

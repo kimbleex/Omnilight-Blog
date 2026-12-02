@@ -1,0 +1,315 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+---
+
+<AdminLayout title="访问权限" active="access" description="T1 用户与访问 Token">
+	<button class="primary-button" slot="actions" id="create-user-button" type="button">新建 T1 令牌</button>
+	<p class="form-message" id="page-message" role="alert" aria-live="polite"></p>
+	<section class="data-surface" id="users-surface" aria-live="polite">
+		<div class="empty-state">加载中…</div>
+	</section>
+
+	<dialog id="create-user-dialog">
+		<div class="dialog-content">
+			<h2>新建 T1</h2>
+			<form class="dialog-form" id="create-user-form">
+				<div class="field">
+					<label for="display-name">名称</label>
+					<input id="display-name" name="displayName" required maxlength="80" />
+				</div>
+				<div class="field">
+					<label for="token-name">Token 名称</label>
+					<input id="token-name" name="tokenName" value="Primary" required maxlength="80" />
+				</div>
+				<div class="field">
+					<label for="expires-days">有效期</label>
+					<select id="expires-days" name="expiresInDays">
+						<option value="30">30 天</option>
+						<option value="90" selected>90 天</option>
+						<option value="180">180 天</option>
+						<option value="365">365 天</option>
+						<option value="permanent">永久有效</option>
+					</select>
+				</div>
+				<div class="dialog-actions">
+					<button class="secondary-button" data-close-dialog type="button">取消</button>
+					<button class="primary-button" type="submit">创建</button>
+				</div>
+			</form>
+		</div>
+	</dialog>
+
+	<dialog id="token-dialog">
+		<div class="dialog-content">
+			<h2>Access Token</h2>
+			<p class="dialog-note">Token 只在本次签发完成时显示一次。关闭弹窗后无法恢复，丢失后请重新签发。</p>
+			<div class="token-value" id="token-value"></div>
+			<div class="dialog-actions">
+				<button class="secondary-button" id="copy-token-button" type="button">复制</button>
+				<button class="primary-button" data-close-dialog type="button">完成</button>
+			</div>
+		</div>
+	</dialog>
+
+	<dialog id="issue-token-dialog">
+		<div class="dialog-content">
+			<h2>签发 Token</h2>
+			<form class="dialog-form" id="issue-token-form">
+				<input id="issue-user-id" name="userId" type="hidden" />
+				<div class="field">
+					<label for="issue-token-name">Token 名称</label>
+					<input id="issue-token-name" name="name" value="Additional" required maxlength="80" />
+				</div>
+				<div class="field">
+					<label for="issue-expires-days">有效期</label>
+					<select id="issue-expires-days" name="expiresInDays">
+						<option value="30">30 天</option>
+						<option value="90" selected>90 天</option>
+						<option value="180">180 天</option>
+						<option value="365">365 天</option>
+						<option value="permanent">永久有效</option>
+					</select>
+				</div>
+				<div class="dialog-actions">
+					<button class="secondary-button" data-close-dialog type="button">取消</button>
+					<button class="primary-button" type="submit">签发</button>
+				</div>
+			</form>
+		</div>
+	</dialog>
+
+	<script>
+		interface ManagedToken {
+			id: string;
+			name: string;
+			tokenPrefix: string;
+			createdAt: string;
+			expiresAt: string | null;
+			lastUsedAt: string | null;
+			revokedAt: string | null;
+		}
+
+		interface ManagedUser {
+			id: string;
+			displayName: string;
+			enabled: boolean;
+			tokens: ManagedToken[];
+		}
+
+		const surface = document.querySelector<HTMLElement>('#users-surface');
+		const message = document.querySelector<HTMLElement>('#page-message');
+		const createDialog = document.querySelector<HTMLDialogElement>('#create-user-dialog');
+		const tokenDialog = document.querySelector<HTMLDialogElement>('#token-dialog');
+		const issueDialog = document.querySelector<HTMLDialogElement>('#issue-token-dialog');
+		const tokenValue = document.querySelector<HTMLElement>('#token-value');
+		const copyTokenButton = document.querySelector<HTMLButtonElement>('#copy-token-button');
+
+		function escapeHtml(value: string): string {
+			return value.replace(/[&<>'"]/g, (character) => ({
+				'&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
+			})[character] ?? character);
+		}
+
+		async function api<T>(url: string, init?: RequestInit): Promise<T> {
+			const response = await fetch(url, init);
+			const result = response.status === 204
+				? null
+				: await response.json() as T | { detail?: string };
+
+			if (!response.ok) throw new Error((result as { detail?: string } | null)?.detail ?? '请求失败');
+			return result as T;
+		}
+
+		function showToken(value: string) {
+			if (tokenValue && tokenDialog) {
+				tokenValue.textContent = value;
+				if (copyTokenButton) copyTokenButton.disabled = false;
+				tokenDialog.showModal();
+			}
+		}
+
+		function formatDate(value: string): string {
+			return new Date(value).toLocaleString('zh-CN', {
+				year: 'numeric',
+				month: 'short',
+				day: 'numeric',
+				hour: '2-digit',
+				minute: '2-digit'
+			});
+		}
+
+		function tokenValidity(token: ManagedToken): string {
+			if (!token.expiresAt) return '永久有效';
+			return `至 ${formatDate(token.expiresAt)}`;
+		}
+
+		function tokenStatus(token: ManagedToken, user: ManagedUser): { label: string; className: string } {
+			if (token.revokedAt) return { label: '已失效', className: 'revoked' };
+			if (token.expiresAt && new Date(token.expiresAt).getTime() <= Date.now()) {
+				return { label: '已过期', className: 'expired' };
+			}
+			if (!user.enabled) return { label: '用户已禁用', className: 'disabled' };
+			return { label: '有效', className: 'enabled' };
+		}
+
+		function renderUsers(users: ManagedUser[]) {
+			if (!surface) return;
+			if (users.length === 0) {
+				surface.innerHTML = '<div class="empty-state">暂无 T1</div>';
+				return;
+			}
+
+			surface.innerHTML = users.map((user) => {
+				const rows = user.tokens.map((token) => {
+					const status = tokenStatus(token, user);
+					return `<tr>
+						<td>
+							<strong>${escapeHtml(token.name)}</strong>
+						</td>
+						<td><code>${escapeHtml(token.tokenPrefix)}</code></td>
+						<td><time datetime="${escapeHtml(token.createdAt)}">${formatDate(token.createdAt)}</time></td>
+						<td>${tokenValidity(token)}</td>
+						<td><span class="status-badge ${status.className}">${status.label}</span></td>
+						<td>
+							<div class="token-table-actions">
+								<button class="danger-button" data-delete-token="${token.id}" data-user-id="${user.id}" type="button">删除记录</button>
+							</div>
+						</td>
+					</tr>`;
+				}).join('');
+
+				return `<article class="user-row">
+					<header class="user-row-header">
+						<div class="user-identity">
+							<p class="user-name">${escapeHtml(user.displayName)}</p>
+							<span class="status-badge ${user.enabled ? 'enabled' : 'disabled'}">${user.enabled ? '启用中' : '已禁用'}</span>
+						</div>
+						<div class="inline-actions">
+							<button class="quiet-button" data-issue-token="${user.id}" type="button">签发</button>
+							<button class="${user.enabled ? 'danger-button' : 'secondary-button'}" data-toggle-user="${user.id}" data-enabled="${user.enabled}" type="button">${user.enabled ? '禁用' : '启用'}</button>
+						</div>
+					</header>
+					<div class="token-table-wrap">
+						<table class="token-table">
+							<thead><tr><th>Token 名称</th><th>Token 前缀</th><th>签发时间</th><th>有效期</th><th>状态</th><th>操作</th></tr></thead>
+							<tbody>${rows || '<tr><td class="token-table-empty" colspan="6">暂无 Token</td></tr>'}</tbody>
+						</table>
+					</div>
+				</article>`;
+			}).join('');
+		}
+
+		async function loadUsers() {
+			try {
+				const result = await api<{ users: ManagedUser[] }>('/api/admin/auth/users');
+				renderUsers(result.users);
+				if (message) message.textContent = '';
+			} catch (error) {
+				if (message) message.textContent = error instanceof Error ? error.message : '请求失败';
+			}
+		}
+
+		document.querySelector('#create-user-button')?.addEventListener('click', () => createDialog?.showModal());
+		document.querySelectorAll<HTMLElement>('[data-close-dialog]').forEach((button) => {
+			button.addEventListener('click', () => button.closest('dialog')?.close());
+		});
+
+		document.querySelector<HTMLFormElement>('#create-user-form')?.addEventListener('submit', async (event) => {
+			event.preventDefault();
+			const form = event.currentTarget as HTMLFormElement;
+			const data = new FormData(form);
+			try {
+				const result = await api<{ credential: { token: string } }>('/api/admin/auth/users', {
+					method: 'POST',
+					headers: { 'content-type': 'application/json' },
+					body: JSON.stringify({
+						displayName: data.get('displayName'),
+						tokenName: data.get('tokenName'),
+						expiresInDays: parseExpiry(data.get('expiresInDays'))
+					})
+				});
+				createDialog?.close();
+				form.reset();
+				showToken(result.credential.token);
+				await loadUsers();
+			} catch (error) {
+				if (message) message.textContent = error instanceof Error ? error.message : '请求失败';
+			}
+		});
+
+		document.querySelector<HTMLFormElement>('#issue-token-form')?.addEventListener('submit', async (event) => {
+			event.preventDefault();
+			const form = event.currentTarget as HTMLFormElement;
+			const data = new FormData(form);
+			const userId = String(data.get('userId'));
+			try {
+				const result = await api<{ credential: { token: string } }>(`/api/admin/auth/users/${userId}/tokens`, {
+					method: 'POST',
+					headers: { 'content-type': 'application/json' },
+					body: JSON.stringify({
+						name: data.get('name'),
+						expiresInDays: parseExpiry(data.get('expiresInDays'))
+					})
+				});
+				issueDialog?.close();
+				showToken(result.credential.token);
+				await loadUsers();
+			} catch (error) {
+				if (message) message.textContent = error instanceof Error ? error.message : '请求失败';
+			}
+		});
+
+		surface?.addEventListener('click', async (event) => {
+			const target = (event.target as HTMLElement).closest<HTMLButtonElement>('button');
+			if (!target) return;
+
+			const issueUserId = target.dataset.issueToken;
+			if (issueUserId) {
+				const userIdInput = document.querySelector<HTMLInputElement>('#issue-user-id');
+				if (userIdInput) userIdInput.value = issueUserId;
+				issueDialog?.showModal();
+				return;
+			}
+
+			const toggleUserId = target.dataset.toggleUser;
+			if (toggleUserId) {
+				try {
+					await api<unknown>(`/api/admin/auth/users/${toggleUserId}`, {
+						method: 'PATCH',
+						headers: { 'content-type': 'application/json' },
+						body: JSON.stringify({ enabled: target.dataset.enabled !== 'true' })
+					});
+					await loadUsers();
+				} catch (error) {
+					if (message) message.textContent = error instanceof Error ? error.message : '请求失败';
+				}
+				return;
+			}
+
+			const tokenId = target.dataset.deleteToken;
+			const userId = target.dataset.userId;
+			if (tokenId && userId && window.confirm('删除这条 Token 记录？删除后 Token 会立即失效且无法恢复。')) {
+				try {
+					await api<null>(`/api/admin/auth/users/${userId}/tokens/${tokenId}`, { method: 'DELETE' });
+					await loadUsers();
+				} catch (error) {
+					if (message) message.textContent = error instanceof Error ? error.message : '请求失败';
+				}
+			}
+		});
+
+		document.querySelector('#copy-token-button')?.addEventListener('click', async () => {
+			if (tokenValue?.textContent) await navigator.clipboard.writeText(tokenValue.textContent);
+		});
+		tokenDialog?.addEventListener('close', () => {
+			if (tokenValue) tokenValue.textContent = '';
+			if (copyTokenButton) copyTokenButton.disabled = false;
+		});
+
+		void loadUsers();
+
+		function parseExpiry(value: FormDataEntryValue | null): number | null {
+			return value === 'permanent' ? null : Number(value);
+		}
+	</script>
+</AdminLayout>

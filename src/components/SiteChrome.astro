@@ -1,0 +1,318 @@
+---
+import type { SiteCopy, SiteLocale } from '../config/site';
+import PublicIcon from './PublicIcon.astro';
+import { isFileMode, isAgentAssistantEnabled } from '../config/deployment';
+
+interface LocaleOption {
+	code: SiteLocale;
+	label: string;
+}
+
+interface Props {
+	identity: {
+		title: string;
+		avatar: string;
+		avatarAlt: string;
+	};
+	copy: SiteCopy['chrome'];
+	locale: SiteLocale;
+	localeCookie: string;
+	localeOptions: LocaleOption[];
+	themeStorageKey: string;
+	writePath: string;
+	canWrite: boolean;
+	canUseAi: boolean;
+	currentPath: string;
+}
+
+const {
+	identity,
+	copy,
+	locale,
+	localeCookie,
+	localeOptions,
+	themeStorageKey,
+	writePath,
+	canWrite,
+	canUseAi,
+	currentPath
+} = Astro.props;
+const assistantConfigJson = JSON.stringify({ copy: copy.assistant, locale }).replace(/</gu, '\\u003c');
+---
+
+<div
+	class="site-chrome-root"
+	data-site-chrome
+	data-locale={locale}
+	data-locale-cookie={localeCookie}
+	data-theme-storage-key={themeStorageKey}
+	data-write-path={writePath}
+	data-can-write={String(canWrite)}
+	data-can-use-ai={String(canUseAi)}
+>
+	<header class="site-header">
+		<div class="site-header-inner">
+			<a class="site-brand" href="/" aria-label={copy.homeLabel}>
+				<img src={identity.avatar} alt={identity.avatarAlt} width="36" height="36" />
+				<span>{identity.title}</span>
+			</a>
+			<nav class="site-tools" aria-label={copy.navigationLabel}>
+				<div class="tool-group">
+					<a
+						class="icon-button"
+						href="/"
+						aria-label={copy.homeLabel}
+						aria-current={currentPath === '/' ? 'page' : undefined}
+						title={copy.homeLabel}
+					>
+						<PublicIcon name="home" />
+					</a>
+					<a
+						class="icon-button"
+						href="/archive"
+						aria-label={copy.archiveLabel}
+						aria-current={currentPath === '/archive' ? 'page' : undefined}
+						title={copy.archiveLabel}
+					>
+						<PublicIcon name="archive" />
+					</a>
+					<div class="more-control" data-menu-control>
+						<button
+							class="icon-button"
+							type="button"
+							aria-label={copy.moreLabel}
+							aria-current={['/categories', '/tags', '/about', '/friends'].includes(currentPath) ? 'page' : undefined}
+							aria-expanded="false"
+							aria-haspopup="menu"
+							aria-controls="site-more-menu"
+							title={copy.moreLabel}
+							data-menu-trigger="more"
+						>
+							<PublicIcon name="ellipsis" />
+						</button>
+						<div id="site-more-menu" class="more-menu" role="menu" aria-label={copy.moreLabel} data-menu="more" hidden>
+							<a href="/categories" role="menuitem" aria-current={currentPath === '/categories' ? 'page' : undefined}>
+								<PublicIcon name="folder" />
+								<span>{copy.categoriesLabel}</span>
+							</a>
+							<a href="/tags" role="menuitem" aria-current={currentPath === '/tags' ? 'page' : undefined}>
+								<PublicIcon name="tag" />
+								<span>{copy.tagsLabel}</span>
+							</a>
+							<a href="/about" role="menuitem" aria-current={currentPath === '/about' ? 'page' : undefined}>
+								<PublicIcon name="user-round" />
+								<span>{copy.aboutLabel}</span>
+							</a>
+							<a href="/friends" role="menuitem" aria-current={currentPath === '/friends' ? 'page' : undefined}>
+								<PublicIcon name="users-round" />
+								<span>{copy.friendsLabel}</span>
+							</a>
+						</div>
+					</div>
+				</div>
+				<span class="tool-divider" aria-hidden="true"></span>
+				<div class="tool-group">
+					<button
+						class="icon-button"
+						type="button"
+						aria-label={copy.searchLabel}
+						title={copy.searchLabel}
+						data-search-trigger
+					>
+						<PublicIcon name="search" />
+					</button>
+					{isAgentAssistantEnabled && <button
+						class="icon-button"
+						type="button"
+						aria-label={copy.assistant.label}
+						aria-expanded="false"
+						aria-controls="site-assistant-host site-assistant-loading-panel"
+						title={copy.assistant.label}
+						data-assistant-trigger
+					>
+						<PublicIcon name="bot" />
+					</button>}
+					{!isFileMode && <a
+						class="icon-button"
+						href={writePath}
+						data-requires-auth
+						data-capability="posts:write"
+						aria-label={copy.writeLabel}
+						title={copy.writeLabel}
+					>
+						<PublicIcon name="pen-line" />
+					</a>}
+					{!isFileMode && <div class="language-control" data-menu-control>
+						<button
+							class="icon-button"
+							type="button"
+							aria-label={copy.languageLabel}
+							aria-expanded="false"
+							aria-haspopup="menu"
+							aria-controls="site-language-menu"
+							title={copy.languageLabel}
+							data-menu-trigger="language"
+						>
+							<PublicIcon name="languages" />
+						</button>
+						<div id="site-language-menu" class="language-menu" role="menu" aria-label={copy.languageMenuLabel} data-menu="language" hidden>
+							<span>{copy.languageMenuLabel}</span>
+							{localeOptions.map((option) => (
+								<button
+									type="button"
+									role="menuitemradio"
+									aria-checked={option.code === locale}
+									data-locale-option={option.code}
+								>
+									<span>{option.label}</span>
+									<small>{option.code === locale ? '●' : ''}</small>
+								</button>
+							))}
+						</div>
+					</div>}
+					<button
+						class="icon-button theme-toggle"
+						type="button"
+						aria-label={copy.themeLabel}
+						title={copy.themeLabel}
+						data-theme-toggle
+					>
+						<PublicIcon name="sun" class="theme-icon-light" />
+						<PublicIcon name="moon" class="theme-icon-dark" />
+					</button>
+				</div>
+			</nav>
+		</div>
+	</header>
+
+	{isAgentAssistantEnabled && <><div id="site-assistant-host" class="assistant-host"></div>
+	<aside
+		id="site-assistant-loading-panel"
+		class="assistant-panel assistant-loading-panel"
+		aria-label={copy.assistant.title}
+		hidden
+	>
+		<header class="assistant-header">
+			<div class="assistant-mark" aria-hidden="true"><PublicIcon name="sparkles" /></div>
+			<div>
+				<strong>{copy.assistant.title}</strong>
+				<span>{copy.assistant.description}</span>
+			</div>
+			<div class="assistant-header-actions">
+				<button type="button" aria-label={copy.assistant.closeLabel} title={copy.assistant.closeLabel} data-assistant-loading-close>
+					<PublicIcon name="x" />
+				</button>
+			</div>
+		</header>
+		<div class="assistant-conversation assistant-loading-content" aria-live="polite">
+			<PublicIcon name="loader" class="spin" data-assistant-loading-spinner />
+			<p
+				data-assistant-loading-message
+				data-loading-message={copy.assistant.loading}
+				data-error-message={copy.assistant.loadError}
+			>{copy.assistant.loading}</p>
+			<button type="button" data-assistant-retry hidden>{copy.assistant.retry}</button>
+		</div>
+	</aside></>}
+
+	<dialog class="search-dialog" data-search-dialog>
+		<section class="search-dialog-panel" aria-labelledby="search-dialog-title">
+			<header class="search-dialog-heading">
+				<div class="search-dialog-icon" aria-hidden="true"><PublicIcon name="search" /></div>
+				<h2 id="search-dialog-title">{copy.searchTitle}</h2>
+				<button class="dialog-close" type="button" aria-label={copy.closeLabel} title={copy.closeLabel} data-search-close>
+					<PublicIcon name="x" />
+				</button>
+			</header>
+			<form class="search-form" role="search" data-search-form>
+				<div class="search-input-shell">
+					<PublicIcon name="search" />
+					<input
+						type="search"
+						aria-label={copy.searchTitle}
+						placeholder={copy.searchPlaceholder}
+						maxlength="100"
+						autocomplete="off"
+						spellcheck="false"
+						data-search-input
+					/>
+					<PublicIcon name="loader" class="search-spinner spin" data-search-spinner hidden />
+				</div>
+			</form>
+			<div
+				class="search-results"
+				aria-live="polite"
+				aria-busy="false"
+				data-search-results
+				data-empty-message={copy.searchEmpty}
+				data-error-message={copy.searchError}
+			>
+				<p class="search-status" data-search-status hidden></p>
+			</div>
+		</section>
+	</dialog>
+
+	{!isFileMode && <dialog class="auth-dialog" data-auth-dialog>
+		<section class="auth-dialog-panel" aria-labelledby="auth-dialog-title">
+			<div class="auth-dialog-icon" aria-hidden="true"><PublicIcon name="key-round" /></div>
+			<button class="dialog-close" type="button" aria-label={copy.closeLabel} title={copy.closeLabel} data-auth-close>
+				<PublicIcon name="x" />
+			</button>
+			<h2 id="auth-dialog-title">{copy.authTitle}</h2>
+			<p>{copy.authDescription}</p>
+			<form data-auth-form>
+				<label for="site-auth-token">{copy.tokenLabel}</label>
+				<input
+					id="site-auth-token"
+					name="token"
+					type="password"
+					autocomplete="current-password"
+					placeholder={copy.tokenPlaceholder}
+					maxlength="128"
+					required
+					data-auth-token
+				/>
+				<div class="auth-display-name-field" data-auth-display-name hidden>
+					<label for="site-auth-display-name">{copy.displayNameLabel}</label>
+					<input
+						id="site-auth-display-name"
+						name="displayName"
+						type="text"
+						autocomplete="nickname"
+						placeholder={copy.displayNamePlaceholder}
+						maxlength="80"
+						disabled
+						data-auth-display-name-input
+					/>
+				</div>
+				<p
+					class="auth-dialog-error"
+					role="alert"
+					aria-live="polite"
+					data-auth-error
+					data-invalid-token={copy.invalidToken}
+					data-insufficient-permission={copy.insufficientPermission}
+					data-network-error={copy.networkError}
+				></p>
+				<div class="auth-dialog-actions">
+					<button class="dialog-cancel" type="button" data-auth-cancel>{copy.cancel}</button>
+					<button class="dialog-submit" type="submit" data-auth-submit>
+						<PublicIcon name="loader" class="spin" data-auth-spinner hidden />
+						<PublicIcon name="arrow-right" data-auth-arrow />
+						<span>{copy.continue}</span>
+					</button>
+				</div>
+			</form>
+		</section>
+	</dialog>}
+
+	{isAgentAssistantEnabled && <script is:inline type="application/json" data-assistant-config set:html={assistantConfigJson}></script>}
+</div>
+
+<script>
+	import { initializePublicGlass } from '../lib/public-glass';
+	import { initializeSiteChrome } from '@site-chrome';
+
+	initializeSiteChrome();
+	initializePublicGlass();
+</script>

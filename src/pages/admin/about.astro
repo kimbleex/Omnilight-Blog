@@ -1,0 +1,24 @@
+---
+import aboutMarkdown from '../../content/pages/about.md?raw';
+import PostEditor from '../../islands/PostEditor';
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { createRuntimeSitePageService } from '../../server/pages/runtime';
+import { ABOUT_PAGE_KEY } from '../../server/pages/service';
+import '../../styles/editor.css';
+
+const page = await createRuntimeSitePageService(Astro.locals.database).getByKey(
+	ABOUT_PAGE_KEY,
+	aboutMarkdown
+);
+---
+
+<AdminLayout title="编辑 About" active="about" wide header={false}>
+	<PostEditor
+		initialPage={{
+			...page,
+			title: 'About 页面',
+			publicPath: '/about'
+		}}
+		client:load
+	/>
+</AdminLayout>

@@ -1,0 +1,56 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { createRuntimePostService } from '../../server/posts/runtime';
+
+const summary = await createRuntimePostService(Astro.locals.database).getDashboardSummary();
+
+function formatDate(value: string) {
+	return new Date(value).toLocaleDateString('zh-CN', { month: 'short', day: 'numeric' });
+}
+---
+
+<AdminLayout title="管理概览" active="overview" description="内容状态与最近编辑">
+	<a class="primary-button" slot="actions" href="/admin/posts/new">新建文章</a>
+	<section class="summary-grid" aria-label="内容状态">
+		<div class="summary-item">
+			<span>全部文章</span>
+			<strong>{summary.total}</strong>
+		</div>
+		<div class="summary-item">
+			<span>已发布</span>
+			<strong>{summary.published}</strong>
+		</div>
+		<div class="summary-item">
+			<span>草稿</span>
+			<strong>{summary.drafts}</strong>
+		</div>
+	</section>
+
+	<section class="dashboard-section">
+		<div class="section-heading">
+			<h2>最近编辑</h2>
+			<a href="/admin/posts">全部文章</a>
+		</div>
+		<div class="data-surface">
+			{summary.recent.length === 0 ? (
+				<div class="empty-state">
+					<p>还没有文章</p>
+					<a class="secondary-button" href="/admin/posts/new">创建第一篇</a>
+				</div>
+			) : (
+				<div class="recent-post-list">
+					{summary.recent.map((post) => (
+						<a class="recent-post-row" href={`/admin/posts/${post.id}`}>
+							<span class:list={["post-status-dot", post.status]}></span>
+							<div>
+								<strong>{post.title}</strong>
+								<small>{post.category ?? '未分类'} · {formatDate(post.updatedAt)}</small>
+							</div>
+							<span class:list={["status-badge", post.status]}>{post.status === 'published' ? '已发布' : '草稿'}</span>
+						</a>
+					))}
+				</div>
+			)}
+		</div>
+	</section>
+</AdminLayout>

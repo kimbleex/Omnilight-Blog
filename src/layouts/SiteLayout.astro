@@ -1,0 +1,103 @@
+---
+import { isFileMode } from '../config/deployment';
+import { siteConfig, supportedLocales, type SiteLocale } from '../config/site';
+import SiteChrome from '../components/SiteChrome.astro';
+import SiteFavicon from '../components/SiteFavicon.astro';
+import { getSiteCopy, resolveSiteLocale } from '../lib/i18n';
+import { hasCapability } from '../server/auth/permissions';
+import { createRuntimeSiteConfigService } from '@public-content';
+import '../styles/public.css';
+
+interface Props {
+	title?: string;
+	description?: string;
+	article?: boolean;
+	hideFooter?: boolean;
+	locale?: SiteLocale;
+}
+
+const {
+	title,
+	description,
+	article = false,
+	hideFooter = false,
+	locale = resolveSiteLocale(isFileMode ? undefined : Astro.cookies.get(siteConfig.localeCookie)?.value)
+} = Astro.props;
+const copy = getSiteCopy(locale);
+const identity = await createRuntimeSiteConfigService(Astro.locals.database).get();
+const metaDescription = description ?? copy.metaDescription;
+const pageTitle = title ? `${title} · ${identity.title}` : identity.title;
+const canWrite = !isFileMode && hasCapability(Astro.locals.auth.role, 'posts:write');
+const canUseAi = !isFileMode && hasCapability(Astro.locals.auth.role, 'ai:use');
+const writePath = Astro.url.pathname === '/about' ? '/admin/about' : siteConfig.writePath;
+const localeOptions = supportedLocales.map((code) => ({ code, label: siteConfig.copy[code].languageName }));
+const themeStorageKey = siteConfig.themeStorageKey;
+const defaultTheme = siteConfig.defaultTheme;
+const skipToContentLabel = locale === 'en' ? 'Skip to content' : '跳转到正文';
+// The URL is validated as the asset's own public URL; JSON-quoting makes it
+// a safe CSS string.
+const backgroundStyle = identity.background
+	? `--site-background: url(${JSON.stringify(identity.background)})`
+	: undefined;
+---
+
+<!doctype html>
+<html lang={locale} data-site-background={identity.background ?? undefined} style={backgroundStyle}>
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width" />
+		<meta name="description" content={metaDescription} />
+		<meta property="og:title" content={pageTitle} />
+		<meta property="og:description" content={metaDescription} />
+		<meta property="og:type" content={article ? 'article' : 'website'} />
+		<SiteFavicon />
+		<title>{pageTitle}</title>
+		<script is:inline define:vars={{ themeStorageKey, defaultTheme }}>
+			(() => {
+				let theme = defaultTheme === 'system'
+					? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+					: defaultTheme;
+				try {
+					const savedTheme = localStorage.getItem(themeStorageKey);
+					if (savedTheme === 'light' || savedTheme === 'dark') theme = savedTheme;
+				} catch {
+					// Use the configured default when browser storage is unavailable.
+				}
+				document.documentElement.dataset.theme = theme === 'dark' ? 'dark' : 'light';
+			})();
+		</script>
+	</head>
+	<body>
+		<canvas id="glass-canvas" aria-hidden="true"></canvas>
+		<a class="skip-link" href="#main-content">{skipToContentLabel}</a>
+		<SiteChrome
+			identity={identity}
+			copy={copy.chrome}
+			locale={locale}
+			localeCookie={siteConfig.localeCookie}
+			localeOptions={localeOptions}
+			themeStorageKey={siteConfig.themeStorageKey}
+			writePath={writePath}
+			canWrite={canWrite}
+			canUseAi={canUseAi}
+			currentPath={Astro.url.pathname}
+		/>
+		<main id="main-content"><slot /></main>
+		{!hideFooter && (
+			<footer class="site-footer">
+				<div class="site-footer-inner" data-glass>
+					<a class="footer-brand" href="/">
+						<img src={identity.avatar} alt="" width="24" height="24" />
+						<span>{identity.title}</span>
+					</a>
+					<p>{copy.footer.note}</p>
+					<span>© {new Date().getFullYear()}</span>
+				</div>
+			</footer>
+		)}
+		<script>
+			import { initializeCodeBlocks } from '../lib/code-blocks';
+			initializeCodeBlocks();
+		</script>
+	</body>
+</html>

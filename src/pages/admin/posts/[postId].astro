@@ -1,0 +1,29 @@
+---
+import { z } from 'zod';
+
+import PostEditor from '../../../islands/PostEditor';
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import { AuthError } from '../../../server/auth/errors';
+import { createRuntimePostService } from '../../../server/posts/runtime';
+import { createRuntimeTaxonomyService } from '../../../server/taxonomies/runtime';
+import '../../../styles/editor.css';
+
+const parsedId = z.uuid().safeParse(Astro.params.postId);
+if (!parsedId.success) return Astro.redirect('/admin/posts', 303);
+
+let post;
+let taxonomyOptions;
+try {
+	[post, taxonomyOptions] = await Promise.all([
+		createRuntimePostService(Astro.locals.database).getById(parsedId.data),
+		createRuntimeTaxonomyService(Astro.locals.database).listOptions()
+	]);
+} catch (error) {
+	if (error instanceof AuthError && error.status === 404) return Astro.redirect('/admin/posts', 303);
+	throw error;
+}
+---
+
+<AdminLayout title={post.title} active="posts" wide header={false}>
+	<PostEditor initialPost={post} taxonomyOptions={taxonomyOptions} client:load />
+</AdminLayout>

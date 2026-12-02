@@ -1,0 +1,19 @@
+---
+import Categories from '../../../../pages/categories.astro';
+import Tags from '../../../../pages/tags.astro';
+import { getFileContent } from '../../../../server/public/file';
+
+export async function getStaticPaths() {
+	const content = await getFileContent();
+	return (['categories', 'tags'] as const).flatMap((kind) =>
+		content[kind].flatMap((taxonomy) =>
+			Array.from({ length: Math.ceil(taxonomy.postCount / 10) }, (_, index) => ({
+				params: { kind, taxonomy: taxonomy.slug, page: index ? `page/${index + 1}` : undefined },
+				props: { kind, selectedSlug: taxonomy.slug, pageNumber: index + 1 }
+			}))
+		)
+	);
+}
+const Page = Astro.props.kind === 'categories' ? Categories : Tags;
+---
+<Page selectedSlug={Astro.props.selectedSlug} pageNumber={Astro.props.pageNumber} />

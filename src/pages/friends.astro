@@ -1,0 +1,45 @@
+---
+import { isFileMode } from '../config/deployment';
+import { siteConfig } from '../config/site';
+import SiteLayout from '../layouts/SiteLayout.astro';
+import { getSiteCopy, resolveSiteLocale } from '../lib/i18n';
+import { createRuntimeFriendService } from '@public-content';
+
+export const prerender = false;
+
+const locale = resolveSiteLocale(isFileMode ? undefined : Astro.cookies.get(siteConfig.localeCookie)?.value);
+const copy = getSiteCopy(locale);
+const friendService = await createRuntimeFriendService(Astro.locals.database);
+let friends;
+try {
+	friends = await friendService.listPublic();
+} finally {
+	friendService.close();
+}
+---
+
+<SiteLayout title={copy.chrome.friendsLabel} locale={locale}>
+	<section class="friends-page" aria-labelledby="friends-heading">
+		<header class="friends-page-heading">
+			<h1 id="friends-heading">{copy.chrome.friendsLabel}</h1>
+		</header>
+		{friends.length === 0 ? (
+			<div class="public-empty" data-glass><p>{copy.home.empty}</p></div>
+		) : (
+			<div class="friend-list">
+				{friends.map((friend) => (
+				<a class="friend-item" data-glass data-glass-hot href={friend.url} target="_blank" rel="noopener noreferrer">
+					<img src={friend.avatar} alt="" width="58" height="58" loading="lazy" referrerpolicy="no-referrer" />
+					<div class="friend-item-copy">
+						<div class="friend-item-title">
+							<h2>{friend.title}</h2>
+							{friend.tags.map((tag) => <span>{tag}</span>)}
+						</div>
+						<p>{friend.description}</p>
+					</div>
+				</a>
+				))}
+			</div>
+		)}
+	</section>
+</SiteLayout>

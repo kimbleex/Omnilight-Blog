@@ -1,0 +1,13 @@
+---
+import Index from '../../../pages/index.astro';
+import { getFileContent } from '../../../server/public/file';
+
+export async function getStaticPaths() {
+	const { posts } = await getFileContent();
+	return Array.from({ length: Math.max(0, Math.ceil(posts.length / 10) - 1) }, (_, index) => ({
+		params: { page: String(index + 2) },
+		props: { pageNumber: index + 2 }
+	}));
+}
+---
+<Index pageNumber={Astro.props.pageNumber} />

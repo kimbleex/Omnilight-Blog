@@ -1,0 +1,260 @@
+/* Header: two floating glass capsules (brand, tools) on the shared shell
+   width. Thick, bright-edged glass like iOS tab bars; it blurs whatever
+   scrolls beneath it. */
+.site-header {
+	position: sticky;
+	top: 0;
+	z-index: 30;
+	padding-top: 14px;
+	pointer-events: none;
+}
+
+.site-header-inner {
+	display: flex;
+	width: var(--shell);
+	align-items: center;
+	justify-content: space-between;
+	gap: 16px;
+	margin: 0 auto;
+}
+
+.site-brand,
+.site-tools {
+	height: 56px;
+	border: 1px solid var(--capsule-edge);
+	border-radius: 999px;
+	background: var(--capsule-bg);
+	box-shadow: var(--capsule-shadow);
+	pointer-events: auto;
+	-webkit-backdrop-filter: blur(24px) saturate(190%) brightness(1.04);
+	backdrop-filter: blur(24px) saturate(190%) brightness(1.04);
+}
+
+.site-brand {
+	display: inline-flex;
+	min-width: 0;
+	align-items: center;
+	gap: 10px;
+	color: var(--heading);
+	padding: 0 20px 0 8px;
+	font-family: var(--font-display);
+	font-size: 17px;
+	font-weight: 650;
+	line-height: 1.2;
+	text-decoration: none;
+}
+
+.site-brand img {
+	width: 40px;
+	height: 40px;
+	flex: 0 0 auto;
+	border: 1px solid var(--glass-hairline);
+	border-radius: 50%;
+	object-fit: cover;
+}
+
+.site-brand span {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.site-tools {
+	display: flex;
+	flex: 0 0 auto;
+	align-items: center;
+	gap: 6px;
+	padding: 0 6px;
+}
+
+.tool-group {
+	display: flex;
+	align-items: center;
+	gap: 2px;
+}
+
+.tool-divider {
+	width: 1px;
+	height: 22px;
+	background: var(--border-strong);
+	opacity: 0.6;
+}
+
+.icon-button {
+	position: relative;
+	display: inline-grid;
+	width: 42px;
+	height: 42px;
+	place-items: center;
+	border: 0;
+	border-radius: 999px;
+	background: transparent;
+	color: var(--muted);
+	cursor: pointer;
+	text-decoration: none;
+	transition: transform 360ms var(--ease-glass);
+}
+
+.icon-button svg {
+	width: 19px;
+	height: 19px;
+	stroke-width: 1.8;
+	transition: transform 360ms var(--ease-glass);
+}
+
+.icon-button:hover svg {
+	transform: scale(1.12);
+}
+
+.icon-button:active {
+	transform: scale(0.9);
+}
+
+/* Current page: an inset glass bead behind an accent icon. */
+.icon-button[aria-current="page"] {
+	background: var(--bead-bg);
+	color: var(--accent);
+	box-shadow: var(--bead-shadow);
+}
+
+.icon-button[aria-expanded="true"] {
+	color: var(--heading);
+}
+
+.language-control,
+.more-control {
+	position: relative;
+}
+
+.more-menu,
+.language-menu {
+	position: absolute;
+	top: 54px;
+	right: -2px;
+	z-index: 40;
+	display: grid;
+	gap: 2px;
+	border-radius: var(--radius-lg);
+	background: var(--float-bg-strong);
+	padding: 7px;
+	transform-origin: top right;
+	animation: glass-pop 260ms var(--ease-glass);
+}
+
+.more-menu {
+	right: auto;
+	left: -2px;
+	width: 186px;
+	transform-origin: top left;
+}
+
+.language-menu {
+	width: 196px;
+}
+
+@keyframes glass-pop {
+	from {
+		opacity: 0;
+		transform: scale(0.94) translateY(-4px);
+	}
+}
+
+.language-menu > span {
+	display: block;
+	padding: 8px 12px 6px;
+	color: var(--faint);
+	font-size: 11px;
+	font-weight: 600;
+	text-transform: uppercase;
+}
+
+.more-menu a,
+.language-menu button {
+	display: flex;
+	width: 100%;
+	min-height: 40px;
+	align-items: center;
+	gap: 11px;
+	border: 0;
+	border-radius: 14px;
+	background: transparent;
+	color: var(--text);
+	padding: 8px 12px;
+	cursor: pointer;
+	font-size: 14px;
+	font-weight: 550;
+	line-height: 1.4;
+	text-align: left;
+	text-decoration: none;
+	transition: background-color 160ms ease;
+}
+
+.language-menu button {
+	justify-content: space-between;
+}
+
+.more-menu a:hover,
+.language-menu button:hover {
+	background: var(--fill);
+}
+
+.more-menu a[aria-current="page"],
+.language-menu button[aria-checked="true"] {
+	color: var(--heading);
+	font-weight: 650;
+}
+
+.language-menu small {
+	width: 12px;
+	color: var(--accent);
+	font-size: 9px;
+	text-align: center;
+}
+
+.more-menu svg {
+	width: 17px;
+	height: 17px;
+	flex: 0 0 auto;
+	color: var(--muted);
+	stroke-width: 1.8;
+}
+
+.more-menu a[aria-current="page"] svg {
+	color: var(--accent);
+}
+
+.site-footer {
+	padding-bottom: 28px;
+}
+
+.site-footer-inner {
+	display: grid;
+	width: var(--shell);
+	grid-template-columns: auto 1fr auto;
+	align-items: center;
+	gap: 24px;
+	margin: 0 auto;
+	border-radius: 999px;
+	color: var(--muted);
+	padding: 12px 22px 12px 12px;
+	font-size: 13px;
+}
+
+.footer-brand {
+	display: inline-flex;
+	align-items: center;
+	gap: 10px;
+	color: var(--heading);
+	font-weight: 650;
+	text-decoration: none;
+}
+
+.footer-brand img {
+	width: 28px;
+	height: 28px;
+	border-radius: 50%;
+}
+
+.site-footer p {
+	margin: 0;
+}

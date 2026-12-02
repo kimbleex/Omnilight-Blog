@@ -1,0 +1,16 @@
+packages:
+  - '.'
+
+# pnpm 10 uses this list for dependency install scripts. Keep the newer
+# allowBuilds map below for local pnpm versions that support it.
+onlyBuiltDependencies:
+  - esbuild
+  - sharp
+  - workerd
+
+allowBuilds:
+  esbuild: true
+  sharp: true
+  workerd: true
+minimumReleaseAgeExclude:
+  - astro@7.2.9

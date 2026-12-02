@@ -1,0 +1,192 @@
+import type { SiteCopy, SiteLocale } from '../config/types';
+
+export const defaultSiteCopy: Record<SiteLocale, SiteCopy> = {
+	'zh-CN': {
+		languageName: '简体中文',
+		metaDescription: '关于技术、产品与持续创造的个人记录。',
+		chrome: {
+			homeLabel: '返回首页',
+			archiveLabel: '归档',
+			categoriesLabel: '分类',
+			tagsLabel: '标签',
+			aboutLabel: '关于',
+			friendsLabel: '友链',
+			moreLabel: '更多',
+			searchLabel: '搜索',
+			searchTitle: '搜索文章',
+			searchPlaceholder: '输入标题、摘要或正文关键词',
+			searchEmpty: '没有找到相关文章',
+			searchError: '搜索暂时不可用，请稍后重试。',
+			assistant: {
+				label: '问问博客',
+				title: '博客问答助手',
+				description: '按需检索已入向量库的公开文章',
+				welcome: '想了解哪篇文章、哪项技术，或者某段记录？',
+				placeholder: '输入问题，Enter 发送',
+				sendLabel: '发送问题',
+				stopLabel: '停止生成',
+				newChatLabel: '新对话',
+				closeLabel: '关闭助手',
+				loading: '正在打开助手',
+				loadError: '助手加载失败，请检查网络后重试。',
+				retry: '重新加载页面',
+				retrieving: '正在判断是否需要检索',
+				sources: '参考片段',
+				error: '暂时无法完成回答，请稍后重试。',
+				stopped: '已停止生成。',
+				authenticationRequired: '会话已失效，请重新鉴权后再次发送。',
+				rateLimited: '提问有点频繁，请一分钟后再试。',
+				suggestions: [
+					'这个博客主要写过哪些技术方向？',
+					'找一下 Cloudflare 相关的实践记录',
+					'有哪些 Python 自动化经验？'
+				]
+			},
+			navigationLabel: '站点导航',
+			writeLabel: '写文章',
+			themeLabel: '切换黑白主题',
+			languageLabel: '切换显示语言',
+			languageMenuLabel: '显示语言',
+			authTitle: '需要鉴权',
+			authDescription: '输入有权执行此操作的 Access Token。你可以随时取消。',
+			tokenLabel: 'Access Token',
+			tokenPlaceholder: 'omni_…',
+			displayNameLabel: '显示名称',
+			displayNamePlaceholder: '输入你的名字',
+			cancel: '取消',
+			continue: '继续',
+			invalidToken: 'Token 无效或已失效。',
+			insufficientPermission: '这个 Token 没有执行该操作的权限。',
+			networkError: '暂时无法连接服务，请稍后重试。',
+			closeLabel: '关闭鉴权弹窗'
+		},
+		home: {
+			eyebrow: '独立写作与工作笔记',
+			introduction: '记录那些值得反复推敲，也值得长期保留的想法。',
+			latestPosts: '最近文章',
+			articleCount: '篇文章',
+			empty: '文字还在路上。',
+			newer: '较新',
+			older: '更早',
+			defaultCategory: '随笔',
+			readArticle: '阅读文章',
+			wordCount: '字',
+			readingTime: '分钟阅读'
+		},
+		taxonomy: {
+			categoriesTitle: '文章分类',
+			tagsTitle: '文章标签',
+			categoriesDescription: '按分类筛选已经发布的文章。',
+			tagsDescription: '按标签筛选已经发布的文章。',
+			allCategories: '全部分类',
+			allTags: '全部标签'
+		},
+		article: {
+			allPosts: '所有文章',
+			contents: '目录',
+			noContents: '本文没有目录',
+			previousPost: '上一篇',
+			nextPost: '下一篇',
+			comments: '评论',
+			notFoundTitle: '这篇文章不存在',
+			backHome: '返回首页'
+		},
+		footer: {
+			note: '使用 Omnilight 构建'
+		}
+	},
+	en: {
+		languageName: 'English',
+		metaDescription: 'Notes on technology, products, and the practice of making things.',
+		chrome: {
+			homeLabel: 'Back to home',
+			archiveLabel: 'Archive',
+			categoriesLabel: 'Categories',
+			tagsLabel: 'Tags',
+			aboutLabel: 'About',
+			friendsLabel: 'Friends',
+			moreLabel: 'More',
+			searchLabel: 'Search',
+			searchTitle: 'Search articles',
+			searchPlaceholder: 'Search titles, summaries, or content',
+			searchEmpty: 'No matching articles found',
+			searchError: 'Search is temporarily unavailable. Please try again.',
+			assistant: {
+				label: 'Ask the blog',
+				title: 'Omnilight Assistant',
+				description: 'Searches indexed public articles when needed',
+				welcome: 'Ask about an article, a technical topic, or a detail from the archive.',
+				placeholder: 'Ask a question, then press Enter',
+				sendLabel: 'Send question',
+				stopLabel: 'Stop generating',
+				newChatLabel: 'New chat',
+				closeLabel: 'Close assistant',
+				loading: 'Opening the assistant',
+				loadError: 'The assistant could not load. Check your connection and try again.',
+				retry: 'Reload page',
+				retrieving: 'Deciding whether a search is needed',
+				sources: 'Sources',
+				error: 'The assistant could not finish this response. Please try again.',
+				stopped: 'Generation stopped.',
+				authenticationRequired: 'Your session has expired. Authorize again, then resend the question.',
+				rateLimited: 'Too many questions were sent. Please try again in a minute.',
+				suggestions: [
+					'What technical topics does this blog cover?',
+					'Find the posts about Cloudflare',
+					'What Python automation lessons are documented?'
+				]
+			},
+			navigationLabel: 'Site navigation',
+			writeLabel: 'Write a post',
+			themeLabel: 'Switch black and white theme',
+			languageLabel: 'Change display language',
+			languageMenuLabel: 'Display language',
+			authTitle: 'Authorization required',
+			authDescription: 'Enter an Access Token allowed to perform this action. You can cancel at any time.',
+			tokenLabel: 'Access Token',
+			tokenPlaceholder: 'omni_…',
+			displayNameLabel: 'Display name',
+			displayNamePlaceholder: 'Enter your name',
+			cancel: 'Cancel',
+			continue: 'Continue',
+			invalidToken: 'The Token is invalid or has expired.',
+			insufficientPermission: 'This Token is not allowed to perform that action.',
+			networkError: 'The service is unavailable. Please try again shortly.',
+			closeLabel: 'Close authorization dialog'
+		},
+		home: {
+			eyebrow: 'Independent writing and work notes',
+			introduction: 'A record of ideas worth revisiting, refining, and keeping.',
+			latestPosts: 'Latest writing',
+			articleCount: 'articles',
+			empty: 'The first piece is still taking shape.',
+			newer: 'Newer',
+			older: 'Older',
+			defaultCategory: 'Notes',
+			readArticle: 'Read article',
+			wordCount: 'words',
+			readingTime: 'min read'
+		},
+		taxonomy: {
+			categoriesTitle: 'Categories',
+			tagsTitle: 'Tags',
+			categoriesDescription: 'Filter published articles by category.',
+			tagsDescription: 'Filter published articles by tag.',
+			allCategories: 'All categories',
+			allTags: 'All tags'
+		},
+		article: {
+			allPosts: 'All writing',
+			contents: 'Contents',
+			noContents: 'This article has no table of contents.',
+			previousPost: 'Previous',
+			nextPost: 'Next',
+			comments: 'Comments',
+			notFoundTitle: 'This article does not exist',
+			backHome: 'Back home'
+		},
+		footer: {
+			note: 'Built with Omnilight'
+		}
+	}
+};

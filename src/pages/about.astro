@@ -1,0 +1,62 @@
+---
+import { isFileMode } from '../config/deployment';
+import { siteConfig } from '../config/site';
+import aboutMarkdown from '../content/pages/about.md?raw';
+import GiscusComments from '../components/GiscusComments.astro';
+import TableOfContents from '../components/TableOfContents.astro';
+import SiteLayout from '../layouts/SiteLayout.astro';
+import { getSiteCopy, resolveSiteLocale } from '../lib/i18n';
+import { createRuntimeSitePageService } from '@public-content';
+
+export const prerender = false;
+
+const locale = resolveSiteLocale(isFileMode ? undefined : Astro.cookies.get(siteConfig.localeCookie)?.value);
+const copy = getSiteCopy(locale);
+const page = await createRuntimeSitePageService(Astro.locals.database).getByKey('about', aboutMarkdown);
+---
+
+<SiteLayout title={copy.chrome.aboutLabel} locale={locale}>
+	<section class="static-page about-page" aria-label={copy.chrome.aboutLabel}>
+		<div class="about-layout">
+			<div class="markdown-body static-page-content" data-glass data-glass-strength="0.5" set:html={page.contentHtml}></div>
+			<aside class="article-toc" data-glass data-glass-strength="0.6" aria-label={copy.article.contents}>
+				<span>{copy.article.contents}</span>
+				{page.toc.length > 0 ? <TableOfContents entries={page.toc} /> : <p class="article-toc-empty">{copy.article.noContents}</p>}
+			</aside>
+		</div>
+		<GiscusComments label={copy.article.comments} locale={locale} />
+	</section>
+</SiteLayout>
+
+<script is:inline>
+	const tocLinks = Array.from(document.querySelectorAll('.about-page [data-toc-anchor]'));
+	const headings = Array.from(document.querySelectorAll('.about-page .static-page-content h2, .about-page .static-page-content h3, .about-page .static-page-content h4'));
+	let frame = 0;
+
+	const updateActiveToc = () => {
+		if (!tocLinks.length || !headings.length) return;
+		const marker = 128;
+		let activeId = headings[0].id;
+		for (const heading of headings) {
+			if (heading.getBoundingClientRect().top <= marker) activeId = heading.id;
+		}
+		for (const link of tocLinks) {
+			const active = link.getAttribute('data-toc-anchor') === activeId;
+			link.classList.toggle('is-active', active);
+			if (active) link.setAttribute('aria-current', 'location');
+			else link.removeAttribute('aria-current');
+		}
+	};
+
+	const scheduleTocUpdate = () => {
+		if (frame) return;
+		frame = requestAnimationFrame(() => {
+			frame = 0;
+			updateActiveToc();
+		});
+	};
+
+	window.addEventListener('scroll', scheduleTocUpdate, { passive: true });
+	window.addEventListener('resize', scheduleTocUpdate);
+	updateActiveToc();
+</script>

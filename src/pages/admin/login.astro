@@ -1,0 +1,9 @@
+---
+const session = Astro.locals.auth.session;
+
+if (session?.role === 't0') {
+	return Astro.redirect('/admin', 303);
+}
+
+return Astro.redirect('/?auth=required&returnTo=%2Fadmin', 303);
+---

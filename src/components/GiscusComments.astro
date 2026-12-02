@@ -1,0 +1,48 @@
+---
+import { siteConfig, type SiteLocale } from '../config/site';
+
+interface Props {
+	label: string;
+	locale: SiteLocale;
+}
+
+const { label, locale } = Astro.props;
+const comments = siteConfig.comments;
+---
+
+{comments.enabled && (
+	<section class="giscus-comments" data-glass data-glass-strength="0.5" aria-label={label} data-giscus-comments>
+		<script is:inline define:vars={{ comments, locale }}>
+			(() => {
+				const container = document.currentScript?.closest('[data-giscus-comments]');
+				if (!container) return;
+
+				const currentTheme = () => document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+				const script = document.createElement('script');
+				script.src = 'https://giscus.app/client.js';
+				script.async = true;
+				script.crossOrigin = 'anonymous';
+				script.dataset.repo = comments.repo;
+				script.dataset.repoId = comments.repoId;
+				script.dataset.category = comments.category;
+				script.dataset.categoryId = comments.categoryId;
+				script.dataset.mapping = comments.mapping;
+				script.dataset.strict = '0';
+				script.dataset.reactionsEnabled = '1';
+				script.dataset.emitMetadata = '0';
+				script.dataset.inputPosition = 'bottom';
+				script.dataset.theme = currentTheme();
+				script.dataset.lang = locale;
+				container.append(script);
+
+				new MutationObserver(() => {
+					const frame = container.querySelector('iframe.giscus-frame');
+					frame?.contentWindow?.postMessage(
+						{ giscus: { setConfig: { theme: currentTheme() } } },
+						'https://giscus.app'
+					);
+				}).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+			})();
+		</script>
+	</section>
+)}

@@ -1,0 +1,169 @@
+---
+import { isAgentAssistantEnabled } from '../config/deployment';
+import { siteConfig } from '../config/site';
+import PublicIcon from '../components/PublicIcon.astro';
+import SiteFavicon from '../components/SiteFavicon.astro';
+import '../styles/admin.css';
+import { createRuntimeSiteConfigService } from '../server/site-config/runtime';
+
+type AdminSection = 'overview' | 'posts' | 'taxonomies' | 'vectors' | 'assets' | 'friends' | 'site' | 'about' | 'access';
+
+interface Props {
+	title: string;
+	active: AdminSection;
+	/** Optional line under the page title. */
+	description?: string;
+	wide?: boolean;
+	/** Editor pages have their own command bar instead of the page header. */
+	header?: boolean;
+}
+
+const { title, active, description, wide = false, header = true } = Astro.props;
+const session = Astro.locals.auth.session;
+const siteIdentity = await createRuntimeSiteConfigService(Astro.locals.database).get();
+const identity = session?.role === 't0' ? siteIdentity.adminName : session?.displayName;
+const role = session?.role?.toUpperCase() ?? '';
+const themeStorageKey = siteConfig.themeStorageKey;
+const defaultTheme = siteConfig.defaultTheme;
+const backgroundStyle = siteIdentity.background
+	? `--site-background: url(${JSON.stringify(siteIdentity.background)})`
+	: undefined;
+
+const navGroups: Array<{ label: string; items: Array<{ key: AdminSection; href: string; label: string; icon: 'dashboard' | 'file-text' | 'tag' | 'database' | 'image' | 'link' | 'settings' | 'user-round' | 'shield' }> }> = [
+	{
+		label: '内容',
+		items: [
+			{ key: 'overview', href: '/admin', label: '概览', icon: 'dashboard' },
+			{ key: 'posts', href: '/admin/posts', label: '文章', icon: 'file-text' },
+			{ key: 'taxonomies', href: '/admin/taxonomies', label: '分类 / 标签', icon: 'tag' },
+			{ key: 'about', href: '/admin/about', label: 'About', icon: 'user-round' }
+		]
+	},
+	{
+		label: '资源',
+		items: [
+			{ key: 'assets', href: '/admin/assets', label: '资源', icon: 'image' },
+			{ key: 'vectors', href: '/admin/vectors', label: '向量库', icon: 'database' },
+			{ key: 'friends', href: '/admin/friends', label: '友链', icon: 'link' }
+		]
+	},
+	{
+		label: '系统',
+		items: [
+			{ key: 'site', href: '/admin/site', label: '站点配置', icon: 'settings' },
+			{ key: 'access', href: '/admin/access', label: '访问权限', icon: 'shield' }
+		]
+	}
+];
+---
+
+<!doctype html>
+<html lang="zh-CN" data-site-background={siteIdentity.background ?? undefined} style={backgroundStyle}>
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width" />
+		<meta name="robots" content="noindex, nofollow" />
+		<SiteFavicon />
+		<title>{title} · {siteIdentity.adminTitle}</title>
+		<script is:inline define:vars={{ themeStorageKey, defaultTheme }}>
+			(() => {
+				let theme = defaultTheme === 'system'
+					? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+					: defaultTheme;
+				try {
+					const savedTheme = localStorage.getItem(themeStorageKey);
+					if (savedTheme === 'light' || savedTheme === 'dark') theme = savedTheme;
+				} catch {
+					// Use the configured default when browser storage is unavailable.
+				}
+				document.documentElement.dataset.theme = theme === 'dark' ? 'dark' : 'light';
+			})();
+		</script>
+	</head>
+	<body>
+		<div class="admin-shell">
+			<aside class="admin-sidebar">
+				<a class="admin-brand" href="/admin">
+					<img src={siteIdentity.avatar} alt="" width="36" height="36" referrerpolicy="no-referrer" />
+					<span>{siteIdentity.adminTitle}</span>
+				</a>
+				<nav class="admin-nav" aria-label="管理导航">
+					{navGroups.map((group) => (
+						<div class="admin-nav-group">
+							<span class="admin-nav-label">{group.label}</span>
+							{group.items.filter((item) => item.key !== 'vectors' || isAgentAssistantEnabled).map((item) => (
+								<a href={item.href} aria-current={active === item.key ? 'page' : undefined}>
+									<PublicIcon name={item.icon} />
+									<span>{item.label}</span>
+								</a>
+							))}
+						</div>
+					))}
+				</nav>
+				<div class="admin-sidebar-footer">
+					<div class="admin-user">
+						<span class="admin-user-avatar" aria-hidden="true">{identity?.slice(0, 1) ?? '?'}</span>
+						<div>
+							<strong class="identity">{identity}</strong>
+							<span class="role-badge">{role}</span>
+						</div>
+					</div>
+					<div class="admin-sidebar-actions">
+						<a class="icon-button" href="/" target="_blank" rel="noreferrer" aria-label="查看站点" title="查看站点">
+							<PublicIcon name="external-link" />
+						</a>
+						<button class="icon-button" type="button" id="admin-theme-toggle" aria-label="切换主题" title="切换主题">
+							<PublicIcon name="sun" class="theme-icon-light" />
+							<PublicIcon name="moon" class="theme-icon-dark" />
+						</button>
+						<button class="icon-button" id="logout-button" type="button" aria-label="退出" title="退出">
+							<PublicIcon name="log-out" />
+						</button>
+					</div>
+				</div>
+			</aside>
+			<main class:list={["admin-content", { "admin-content-wide": wide }]}>
+				{header ? (
+					<header class="admin-page-header">
+						<div>
+							<h1>{title}</h1>
+							{description && <p>{description}</p>}
+						</div>
+						<div class="admin-page-actions"><slot name="actions" /></div>
+					</header>
+				) : <h1 class="sr-only">{title}</h1>}
+				<slot />
+			</main>
+		</div>
+		<script define:vars={{ themeStorageKey }} is:inline>
+			document.querySelector('#admin-theme-toggle')?.addEventListener('click', () => {
+				const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+				document.documentElement.dataset.theme = next;
+				try {
+					localStorage.setItem(themeStorageKey, next);
+				} catch {
+					// The selected theme still applies for this page when storage is unavailable.
+				}
+			});
+		</script>
+		<script>
+			import { enhanceCustomSelects } from '../lib/custom-select';
+			import { initializeCodeBlocks } from '../lib/code-blocks';
+
+			enhanceCustomSelects();
+			initializeCodeBlocks();
+
+			const logoutButton = document.querySelector<HTMLButtonElement>('#logout-button');
+
+			logoutButton?.addEventListener('click', async () => {
+				logoutButton.disabled = true;
+				try {
+					await fetch('/api/auth/logout', { method: 'POST' });
+					window.location.assign('/');
+				} finally {
+					logoutButton.disabled = false;
+				}
+			});
+		</script>
+	</body>
+</html>

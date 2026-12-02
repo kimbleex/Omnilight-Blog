@@ -1,0 +1,35 @@
+---
+import { isFileMode } from '../config/deployment';
+import { siteConfig } from '../config/site';
+import TaxonomyPostList from '../components/TaxonomyPostList.astro';
+import SiteLayout from '../layouts/SiteLayout.astro';
+import { getSiteCopy, resolveSiteLocale } from '../lib/i18n';
+import { createRuntimePostService } from '@public-content';
+import { createRuntimeTaxonomyService } from '@public-content';
+
+export const prerender = false;
+
+interface Props { selectedSlug?: string; pageNumber?: number }
+const selectedSlug = Astro.props.selectedSlug ?? (isFileMode ? '' : Astro.url.searchParams.get('category')?.trim() ?? '');
+const requestedPage = Astro.props.pageNumber ?? Number(isFileMode ? 1 : Astro.url.searchParams.get('page') ?? 1);
+const page = Number.isInteger(requestedPage) && requestedPage > 0 && requestedPage <= 100_000
+	? requestedPage
+	: 1;
+const postService = createRuntimePostService(Astro.locals.database);
+const taxonomyService = createRuntimeTaxonomyService(Astro.locals.database);
+const [taxonomies, result] = await Promise.all([
+	taxonomyService.listPublishedCategories(),
+	selectedSlug
+		? postService.listPublishedByCategory(selectedSlug, page, 10)
+		: postService.listPublished(page, 10)
+]);
+if (selectedSlug && !taxonomies.some((taxonomy) => taxonomy.slug === selectedSlug)) {
+	return Astro.redirect('/categories', 303);
+}
+const locale = resolveSiteLocale(isFileMode ? undefined : Astro.cookies.get(siteConfig.localeCookie)?.value);
+const copy = getSiteCopy(locale);
+---
+
+<SiteLayout title={copy.taxonomy.categoriesTitle} locale={locale}>
+	<TaxonomyPostList kind="category" {locale} {taxonomies} {selectedSlug} {result} />
+</SiteLayout>
