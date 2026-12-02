@@ -36,7 +36,7 @@ export const REMOTE_CONFIG: RemoteConfig = {
 		publicDomain: 'https://images.example.com'
 	},
 	agent_assistant: {
-		enabled: true, // 关闭后隐藏助手和向量管理，并停用相关 API 与绑定
+		enabled: false, // 关闭后隐藏助手和向量管理，并停用相关 API 与绑定
 		embedding: {
 			apiUrl: 'https://WORKSPACE_ID.cn-beijing.maas.aliyuncs.com/compatible-mode/v1',
 			model: 'qwen3.7-text-embedding-flash',
